@@ -1,0 +1,336 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Database\ConnectionInterface;
+use App\Repositories\Habitacion as HabitacionDAO;
+use App\Repositories\Huesped as HuespedDAO;
+use App\Repositories\MovimientoPuntos as MovimientoPuntosDAO;
+use App\Repositories\Pago as PagoDAO;
+use App\Repositories\Parametro as ParametroDAO;
+use App\Repositories\PlanPension as PlanPensionDAO;
+use App\Repositories\Recompensa as RecompensaDAO;
+use App\Repositories\Reserva as ReservaDAO;
+use App\Repositories\TipoHabitacion as TipoHabitacionDAO;
+use App\Dto\PlanPension as PlanPensionDTO;
+use App\Dto\Reserva as ReservaDTO;
+
+// BO de reservas: reglas del hotel (disponibilidad, puntos, pago 100 % o 50 %)
+// y transacciones. Todos los DAO comparten UNA conexion para que el commit/rollBack sea conjunto.
+class Reserva
+{
+    public function __construct(
+        private HabitacionDAO $habitacionRepo,
+        private HuespedDAO $huespedRepo,
+        private MovimientoPuntosDAO $movimientoPuntosRepo,
+        private PagoDAO $pagoRepo,
+        private ParametroDAO $parametroRepo,
+        private PlanPensionDAO $planPensionRepo,
+        private RecompensaDAO $recompensaRepo,
+        private ReservaDAO $reservaRepo,
+        private TipoHabitacionDAO $tipoHabitacionRepo,
+        private ConnectionInterface $connection,
+        private DescuentoReserva $descuentos
+    ) {}
+
+    // Cierra sola las reservas "confirmada" cuya fecha de salida ya paso sin que el huesped
+    // llegara, y libera esa habitacion. No hay tarea programada en el proyecto: se llama antes
+    // de mostrar el panel o de buscar disponibilidad, para que el estado este siempre al dia.
+    public function liberarNoShow(): int
+    {
+        return $this->reservaRepo->liberarNoShowVencidos();
+    }
+
+    // Comprobante publico de una reserva: el huesped la recupera con su codigo y su documento,
+    // sin necesidad de haber guardado nada mas (ni de crear una cuenta).
+    public function buscarComprobante(string $codigo, string $numeroDocumento): ?array
+    {
+        $reserva = $this->reservaRepo->porCodigoYDocumento($codigo, $numeroDocumento);
+        if (!$reserva) {
+            return null;
+        }
+        $reserva["pagos"] = $this->pagoRepo->listarPorReserva((int) $reserva["id"]);
+        return $reserva;
+    }
+
+    public function listar(array $filtros = []): array
+    {
+        return array_map(
+            fn($f) => new ReservaDTO(
+                $f["id"], $f["codigo"], $f["huesped"], $f["numero_documento"], $f["habitacion"], $f["tipo"],
+                $f["fecha_ingreso"], $f["fecha_salida"], $f["noches"], $f["monto_total"], $f["monto_pagado"],
+                $f["saldo_pendiente"], $f["modalidad_pago"], $f["estado"], $f["plan_pension"]
+            ),
+            $this->reservaRepo->listar($filtros)
+        );
+    }
+
+    public function resumen(): array
+    {
+        return $this->reservaRepo->resumen();
+    }
+
+    // Condiciones del pago fraccionado (puntos necesarios y porcentaje), para mostrarlas en el formulario
+    public function beneficioFraccionado(): ?array
+    {
+        return $this->recompensaRepo->obtenerPorTipo("pago_fraccionado");
+    }
+
+    // Planes de pension (solo alojamiento, desayuno, media pension, pension completa), para el formulario
+    public function planesPension(): array
+    {
+        return array_map(
+            fn($p) => new PlanPensionDTO((int) $p["id"], $p["nombre"], $p["descripcion"] ?? "", (float) $p["precio_por_noche"]),
+            $this->planPensionRepo->listar()
+        );
+    }
+
+    // Datos de una reserva y habitaciones que se le pueden asignar (pantalla de check-in)
+    public function detalleCheckin(int $id): ?array
+    {
+        $dao = $this->reservaRepo;
+        $reserva = $dao->detalle($id);
+        if (!$reserva) {
+            return null;
+        }
+        $reserva["libres"] = $dao->habitacionesLibres(
+            (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
+        );
+        return $reserva;
+    }
+
+    // Tablero de disponibilidad: para cada habitacion y dia, disponible / reservada / ocupada / mantenimiento
+    public function tablero(string $desde, int $dias): array
+    {
+        $this->liberarNoShow();
+        $fechas = array_map(fn($i) => date("Y-m-d", strtotime("$desde +$i day")), range(0, $dias - 1));
+        $reservas = $this->reservaRepo->enRango($fechas[0], end($fechas));
+
+        $filas = [];
+        foreach ($this->habitacionRepo->listar() as $hab) {
+            $celdas = array_map(function ($dia) use ($hab, $reservas) {
+                if ($hab["estado"] === "mantenimiento") {
+                    return "mantenimiento";
+                }
+                foreach ($reservas as $r) {
+                    if ($r["habitacion_id"] == $hab["id"] && $r["fecha_ingreso"] <= $dia && $dia < $r["fecha_salida"]) {
+                        return $r["estado"] === "checkin" ? "ocupada" : "reservada";
+                    }
+                }
+                return "disponible";
+            }, $fechas);
+            $filas[] = ["numero" => $hab["numero"], "tipo" => $hab["tipo"], "celdas" => $celdas];
+        }
+
+        // Totales del primer dia del rango: cuantas habitaciones hay en cada estado
+        $primerDia = array_count_values(array_map(fn($f) => $f["celdas"][0], $filas));
+        return ["fechas" => $fechas, "filas" => $filas, "totales" => $primerDia];
+    }
+
+    // Reserva completa: huesped + reserva + pago. Si algo falla, no se guarda nada (ACID).
+    public function reservar(array $d): array
+    {
+        $this->liberarNoShow();
+        $conn = $this->connection;
+        try {
+            $conn->beginTransaction();
+
+            // Serializa la asignación del mismo tipo para evitar reservas simultáneas dobles.
+            \App\Models\TipoHabitacion::whereKey($d['tipo_id'])->lockForUpdate()->first();
+            $tipo = $this->tipoHabitacionRepo->obtener($d["tipo_id"])
+                ?? throw new \DomainException("El tipo de habitacion no existe.");
+            if ($d["num_huespedes"] > $tipo["capacidad"]) {
+                throw new \DomainException("La habitacion {$tipo['nombre']} admite hasta {$tipo['capacidad']} persona(s).");
+            }
+
+            // Piso de preferencia (0 = sin preferencia). Si se pide un piso y no hay libre, se avisa en vez de asignar otro.
+            $piso = (int) ($d["piso"] ?? 0);
+            $habitacion = $this->reservaRepo->habitacionLibre($tipo["id"], $d["fecha_ingreso"], $d["fecha_salida"], $piso)
+                ?? throw new \DomainException(
+                    $piso > 0
+                        ? "No hay habitaciones {$tipo['nombre']} libres en el piso $piso en esas fechas. Elige otro piso o \"Sin preferencia\"."
+                        : "No hay habitaciones {$tipo['nombre']} disponibles en esas fechas."
+                );
+
+            $plan = $this->planPensionRepo->obtener((int) $d["plan_pension_id"])
+                ?? throw new \DomainException("El plan de alimentacion elegido no existe.");
+
+            $huespedDao = $this->huespedRepo;
+            $huesped = $huespedDao->buscarPorDocumento($d["tipo_documento"], $d["numero_documento"]);
+            if ($huesped) {
+                $huespedId = (int) $huesped["id"];
+                $huespedDao->actualizarContacto($huespedId, $d["telefono"], $d["correo"] ?? null);
+            } else {
+                $huespedId = $huespedDao->insertar($d);
+            }
+
+            // Montos: el total se calcula, el adelanto depende de la modalidad elegida.
+            // El plan de pension se suma por noche (no por huesped: la reserva hoy no pide cuantos son).
+            $noches = (new \DateTime($d["fecha_ingreso"]))->diff(new \DateTime($d["fecha_salida"]))->days;
+            $precioPorNoche = $tipo["precio_noche"] + $plan["precio_por_noche"];
+            $total = round($noches * $precioPorNoche, 2);
+
+            // Beneficios de huesped frecuente: PERMANENTES (no se gastan puntos, igual que el pago
+            // fraccionado), pero el huesped elige cuales usar en ESTA reserva (puede marcar varios
+            // a la vez). Nunca se confia en lo que llego marcado desde el formulario: se vuelve a
+            // comprobar aqui, con el saldo real, cuales de esos beneficios le corresponden de verdad.
+            $idsElegidos = array_map("intval", $d["beneficios"] ?? []);
+            $descuento = $this->descuentoPorBeneficios($conn, $huespedId, $total, $idsElegidos, $noches);
+
+            $fraccionado = $d["modalidad_pago"] === "fraccionado";
+            $totalConDescuento = round($total - $descuento, 2);
+            $adelanto = $fraccionado ? $this->adelantoFraccionado($conn, $huespedId, $totalConDescuento) : $totalConDescuento;
+
+            $reservaDao = $this->reservaRepo;
+            $codigo = "SA" . strtoupper(bin2hex(random_bytes(4)));
+            $reservaId = $reservaDao->insertar([
+                "codigo" => $codigo,
+                "huesped_id" => $huespedId,
+                "habitacion_id" => $habitacion["id"],
+                "fecha_ingreso" => $d["fecha_ingreso"],
+                "fecha_salida" => $d["fecha_salida"],
+                "num_huespedes" => $d["num_huespedes"],
+                "precio_noche" => $tipo["precio_noche"],
+                "plan_pension_id" => $plan["id"],
+                "precio_plan_pension" => $plan["precio_por_noche"],
+                "monto_descuento" => $descuento,
+                "monto_adelanto" => $adelanto,
+                "modalidad_pago" => $d["modalidad_pago"],
+                "estado" => "confirmada",
+            ]);
+
+            // Pago online (simulado hasta integrar la pasarela real en la Unidad III)
+            $this->pagoRepo->insertar([
+                "reserva_id" => $reservaId,
+                "tipo" => $fraccionado ? "adelanto" : "total",
+                "monto" => $adelanto,
+                "metodo" => $d["metodo_pago"],
+                "estado" => "aprobado",
+                "pasarela" => "simulada",
+                "codigo_transaccion" => "SIM-" . strtoupper(bin2hex(random_bytes(4))),
+                "fecha_pago" => date("Y-m-d H:i:s"),
+            ]);
+
+            $conn->commit();
+            return [
+                "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $adelanto, "saldo" => round($totalConDescuento - $adelanto, 2),
+                "habitacion" => $habitacion["numero"], "piso" => (int) $habitacion["piso"],
+            ];
+        } catch (\Throwable $e) {
+            if ($conn->transactionLevel() > 0) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // Check-in: asigna la habitacion definitiva, guarda observaciones y ocupa la habitacion
+    public function registrarCheckin(int $id, int $habitacionId, string $observaciones): void
+    {
+        $conn = $this->connection;
+        try {
+            $conn->beginTransaction();
+            \App\Models\Reserva::whereKey($id)->lockForUpdate()->first();
+            \App\Models\Habitacion::whereKey($habitacionId)->lockForUpdate()->first();
+            $reservaDao = $this->reservaRepo;
+            $reserva = $reservaDao->detalle($id) ?? throw new \DomainException("La reserva no existe.");
+            if ($reserva["estado"] !== "confirmada") {
+                throw new \DomainException("Solo se puede hacer check-in de una reserva confirmada.");
+            }
+            if ($reserva["fecha_ingreso"] > date("Y-m-d")) {
+                throw new \DomainException(
+                    "Todavia no es la fecha de ingreso de esta reserva ("
+                    . date("d/m/Y", strtotime($reserva["fecha_ingreso"])) . ")."
+                );
+            }
+
+            $libres = $reservaDao->habitacionesLibres(
+                (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
+            );
+            if (!in_array($habitacionId, array_map("intval", array_column($libres, "id")), true)) {
+                throw new \DomainException("La habitacion elegida no esta disponible para esas fechas.");
+            }
+
+            $reservaDao->actualizarAsignacion($id, $habitacionId, $observaciones);
+            $this->habitacionRepo->cambiarEstado($habitacionId, "ocupada");
+            $reservaDao->cambiarEstado($id, "checkin");
+            $conn->commit();
+        } catch (\Throwable $e) {
+            if ($conn->transactionLevel() > 0) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // Check-out: cobra el saldo, suma los puntos de la estadia y deja la habitacion en limpieza
+    public function registrarCheckout(int $id): void
+    {
+        $conn = $this->connection;
+        try {
+            $conn->beginTransaction();
+            \App\Models\Reserva::whereKey($id)->lockForUpdate()->first();
+            $reservaDao = $this->reservaRepo;
+            $reserva = $reservaDao->obtener($id) ?? throw new \DomainException("La reserva no existe.");
+            if ($reserva["estado"] !== "checkin") {
+                throw new \DomainException("Solo se puede hacer check-out de una reserva con check-in.");
+            }
+
+            $this->cerrarEstadia($conn, $reserva);
+            $this->habitacionRepo->cambiarEstado((int) $reserva["habitacion_id"], "limpieza");
+            $reservaDao->cambiarEstado($id, "checkout");
+            $conn->commit();
+        } catch (\Throwable $e) {
+            if ($conn->transactionLevel() > 0) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // Beneficio del programa de puntos: pagar solo un porcentaje como adelanto
+    private function adelantoFraccionado(\Illuminate\Database\Connection $conn, int $huespedId, float $total): float
+    {
+        $beneficio = $this->recompensaRepo->obtenerPorTipo("pago_fraccionado")
+            ?? throw new \DomainException("El pago fraccionado no esta disponible.");
+        $puntos = $this->movimientoPuntosRepo->saldo($huespedId);
+        if ($puntos < $beneficio["puntos_requeridos"]) {
+            throw new \DomainException(
+                "Para pagar el {$beneficio['valor']} % necesitas {$beneficio['puntos_requeridos']} puntos y tienes $puntos."
+            );
+        }
+        return round($total * $beneficio["valor"] / 100, 2);
+    }
+
+    // Descuento por huesped frecuente: PERMANENTE, no gasta puntos (a diferencia del canje de un
+    // solo uso). Se suman los beneficios de tipo "producto"/"plan_pension" que ya tenga ganados
+    // (monto fijo, ej. el desayuno de cortesia), mas el MEJOR porcentaje de descuento que alcance
+    // (no se suman varios descuentos, solo el mas alto: el de 500 puntos reemplaza al de 300).
+    private function descuentoPorBeneficios(\Illuminate\Database\Connection $conn, int $huespedId, float $total, array $idsElegidos, int $noches): float
+    {
+        $puntos = $this->movimientoPuntosRepo->saldo($huespedId);
+        return $this->descuentos->calcular($total, $puntos, $this->recompensaRepo->listarActivas(), $idsElegidos, $noches);
+    }
+
+    // Al salir: se cobra lo que falta y se suman los puntos de la estadia
+    private function cerrarEstadia(\Illuminate\Database\Connection $conn, array $reserva): void
+    {
+        if ($reserva["saldo_pendiente"] > 0) {
+            $this->pagoRepo->insertar([
+                "reserva_id" => $reserva["id"],
+                "tipo" => "saldo",
+                "monto" => $reserva["saldo_pendiente"],
+                "metodo" => "efectivo",
+                "estado" => "aprobado",
+                "fecha_pago" => date("Y-m-d H:i:s"),
+            ]);
+        }
+        $solesPorPunto = max(1, (int) $this->parametroRepo->valor("soles_por_punto"));
+        $puntos = intdiv((int) $reserva["monto_total"], $solesPorPunto);
+        if ($puntos > 0) {
+            $this->movimientoPuntosRepo->insertar(
+                (int) $reserva["huesped_id"], (int) $reserva["id"], "ganado", $puntos, "Estadia {$reserva['codigo']}"
+            );
+        }
+    }
+}

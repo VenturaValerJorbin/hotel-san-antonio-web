@@ -1,0 +1,160 @@
+<?php
+namespace Tests\Feature;
+
+use App\Models\{Usuario,Rol,Reserva,Huesped,Habitacion,TipoHabitacion,Pago,MensajeContacto};
+use App\Services\Reserva as ReservaService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\{DB,Hash};
+use Tests\TestCase;
+
+class HotelTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (DB::connection()->getDatabaseName() !== 'hotel_san_antonio_testing') {
+            throw new \RuntimeException('Las pruebas solo pueden usar la base aislada.');
+        }
+    }
+    private function personal(string $rol='administrador'): Usuario
+    {
+        return Usuario::create(['rol_id'=>Rol::where('nombre',$rol)->value('id'),'nombres'=>'Personal de prueba',
+            'correo'=>$rol.'@test.example','clave'=>Hash::make('ClaveSoloPruebas123!'),'activo'=>1]);
+    }
+    private function datos(array $extra=[]): array
+    {
+        return array_replace(['tipo_id'=>1,'piso'=>0,'plan_pension_id'=>1,'fecha_ingreso'=>date('Y-m-d'),
+            'fecha_salida'=>date('Y-m-d',strtotime('+2 days')),'tipo_documento'=>'DNI','numero_documento'=>'76543210',
+            'nombre_completo'=>'Ana Torres','telefono'=>'914137531','correo'=>'ana@test.example',
+            'modalidad_pago'=>'completo','metodo_pago'=>'yape','acepta'=>'on','num_huespedes'=>1],$extra);
+    }
+    public function test_public_pages_and_old_links_render(): void
+    {
+        foreach (['/','/habitaciones','/habitacion?id=1','/reservar','/restaurante','/puntos','/contacto','/comprobante',
+            '/nosotros','/ubicacion','/recomendaciones','/terminos','/privacidad','/libro-reclamaciones','/login'] as $url) {
+            $this->get($url)->assertOk()->assertSee('San Antonio');
+        }
+        $this->get('/views/publico/habitacion.php?id=1')->assertRedirect('/habitacion?id=1');
+        $this->get('/habitacion?id=99999')->assertNotFound();
+    }
+    public function test_all_admin_pages_require_login_and_roles(): void
+    {
+        foreach (['/admin/reservas','/admin/habitaciones','/admin/mensajes','/admin/disponibilidad','/admin/checkin?id=1'] as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+        $this->post('/admin/checkout',['id'=>1])->assertRedirect('/login');
+        $this->actingAs($this->personal('recepcionista'));
+        $this->get('/admin/reservas')->assertOk();
+        $this->get('/admin/habitaciones')->assertForbidden();
+        $this->post('/admin/habitaciones',[])->assertForbidden();
+        $this->actingAs($this->personal());
+        foreach (['/admin/reservas','/admin/habitaciones','/admin/mensajes','/admin/disponibilidad'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+    public function test_login_logout_and_inactive_user(): void
+    {
+        $user=$this->personal();
+        $this->post('/login',['correo'=>$user->correo,'password'=>'incorrecta'])->assertSessionHasErrors('correo');
+        $this->post('/login',['correo'=>$user->correo,'password'=>'ClaveSoloPruebas123!'])->assertRedirect('/admin');
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+        $user->update(['activo'=>0]);
+        $this->post('/login',['correo'=>$user->correo,'password'=>'ClaveSoloPruebas123!'])->assertSessionHasErrors('correo');
+    }
+    public function test_reservation_checkin_checkout_and_points(): void
+    {
+        $this->post('/reservas',$this->datos())->assertSessionHasNoErrors()->assertRedirect();
+        $reserva=Reserva::whereHas('huesped',fn($q)=>$q->where('numero_documento','76543210'))->firstOrFail();
+        $this->assertEquals('confirmada',$reserva->estado);
+        $this->assertEquals(1,$reserva->pagos()->count());
+        $this->get('/comprobante?codigo='.$reserva->codigo.'&numero_documento=76543210')->assertOk()->assertSee($reserva->codigo);
+        $this->get('/comprobante?codigo='.$reserva->codigo.'&numero_documento=87654321')->assertOk()->assertSee('No encontramos');
+        $this->actingAs($this->personal());
+        $this->get('/admin/checkin?id='.$reserva->id)->assertOk();
+        $this->post('/admin/checkin',['id'=>$reserva->id,'habitacion_id'=>$reserva->habitacion_id])->assertRedirect('/admin/reservas');
+        $this->assertEquals('checkin',$reserva->fresh()->estado);
+        $this->get('/admin/reservas')->assertOk()->assertSee('_token');
+        $this->post('/admin/checkout',['id'=>$reserva->id])->assertRedirect('/admin/reservas');
+        $this->assertEquals('checkout',$reserva->fresh()->estado);
+        $this->assertEquals('limpieza',$reserva->habitacion->fresh()->estado);
+        $this->getJson('/consultar-puntos?tipo_documento=DNI&numero_documento=76543210')->assertOk()->assertJson(['ok'=>true,'encontrado'=>true]);
+        $points=DB::table('movimiento_puntos')->where('reserva_id',$reserva->id)->count();
+        $this->post('/admin/checkout',['id'=>$reserva->id]);
+        $this->assertEquals($points,DB::table('movimiento_puntos')->where('reserva_id',$reserva->id)->count());
+    }
+    public function test_invalid_reservations_leave_no_records(): void
+    {
+        $before=Reserva::count();
+        $this->post('/reservas',$this->datos(['fecha_ingreso'=>'invalida','beneficios'=>'texto']))
+            ->assertSessionHasErrors(['fecha_ingreso','beneficios']);
+        $this->post('/reservas',$this->datos(['acepta'=>'no']))->assertSessionHasErrors('acepta');
+        $this->post('/reservas',$this->datos(['fecha_salida'=>date('Y-m-d',strtotime('+31 days'))]))->assertSessionHasErrors('fecha_salida');
+        $this->assertEquals($before,Reserva::count());
+        $this->assertFalse(Huesped::where('numero_documento','76543210')->exists());
+    }
+    public function test_failure_rolls_back_guest_and_booking(): void
+    {
+        $service=app(ReservaService::class);
+        try {
+            $service->reservar($this->datos(['modalidad_pago'=>'fraccionado']));
+            $this->fail('No debe permitir pago fraccionado sin puntos.');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('puntos',$e->getMessage());
+        }
+        $this->assertFalse(Huesped::where('numero_documento','76543210')->exists());
+    }
+    public function test_availability_excludes_overlap_but_allows_adjacent_dates(): void
+    {
+        $tipo=TipoHabitacion::create(['nombre'=>'Prueba única','descripcion'=>'Prueba','capacidad'=>1,'precio_noche'=>100]);
+        Habitacion::create(['numero'=>'T901','piso'=>1,'tipo_id'=>$tipo->id,'estado'=>'disponible']);
+        $service=app(ReservaService::class);
+        $service->reservar($this->datos(['tipo_id'=>$tipo->id]));
+        try {
+            $service->reservar($this->datos(['tipo_id'=>$tipo->id,'numero_documento'=>'87654321']));
+            $this->fail('Debe impedir una reserva superpuesta.');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('disponibles',$e->getMessage());
+        }
+        $next=$service->reservar($this->datos(['tipo_id'=>$tipo->id,'fecha_ingreso'=>date('Y-m-d',strtotime('+2 days')),'fecha_salida'=>date('Y-m-d',strtotime('+3 days'))]));
+        $this->assertNotEmpty($next['codigo']);
+    }
+    public function test_contact_and_room_crud(): void
+    {
+        $this->post('/contacto',['nombre'=>'Ana Torres','correo'=>'ana@test.example','telefono'=>'914137531','asunto'=>'consulta','mensaje'=>'Consulta de habitaciones disponibles.'])->assertRedirect('/contacto');
+        $message=MensajeContacto::where('correo','ana@test.example')->firstOrFail();
+        $this->actingAs($this->personal());
+        $this->post('/admin/mensajes/leido',['id'=>$message->id])->assertRedirect('/admin/mensajes');
+        $this->assertEquals(1,$message->fresh()->leido);
+        $data=['numero'=>'T999','piso'=>1,'tipo_id'=>1,'estado'=>'disponible','descripcion'=>'Prueba'];
+        $this->post('/admin/habitaciones',$data)->assertSessionHasNoErrors()->assertRedirect('/admin/habitaciones');
+        $room=Habitacion::where('numero','T999')->firstOrFail();
+        $this->post('/admin/habitaciones',$data+['id'=>$room->id])->assertRedirect('/admin/habitaciones');
+        $this->post('/admin/habitaciones/eliminar',['id'=>$room->id])->assertRedirect('/admin/habitaciones');
+        $this->assertNull($room->fresh());
+    }
+    public function test_csrf_protects_public_forms(): void
+    {
+        $this->app['env']='local'; // Laravel omite CSRF por defecto durante las pruebas.
+        $this->post('/contacto',[])->assertStatus(419);
+        $this->post('/reservas',[])->assertStatus(419);
+        $this->post('/login',[])->assertStatus(419);
+    }
+    public function test_invalid_points_query_and_rate_limit(): void
+    {
+        $this->getJson('/consultar-puntos?tipo_documento[]=DNI')->assertStatus(400);
+        $this->getJson('/consultar-puntos?tipo_documento=DNI&numero_documento=11111111')->assertStatus(400);
+        for ($i=0;$i<16;$i++) $response=$this->getJson('/consultar-puntos?tipo_documento=DNI&numero_documento=76543210');
+        $response->assertStatus(429);
+    }
+    public function test_existing_schema_is_adopted_without_changing_records(): void
+    {
+        $before=DB::table('habitacion')->orderBy('id')->get()->toJson();
+        $migration=require database_path('migrations/2026_10_14_000001_adopt_hotel_schema.php');
+        $migration->up();
+        $this->assertEquals($before,DB::table('habitacion')->orderBy('id')->get()->toJson());
+    }
+}

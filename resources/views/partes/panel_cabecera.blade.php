@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $titulo ?? "Panel" }} | Recepción San Antonio</title>
+    <link href="{{ url("assets/vendor/bootstrap/bootstrap.min.css") }}" rel="stylesheet">
+    <link href="{{ url("assets/vendor/bootstrap-icons/bootstrap-icons.min.css") }}" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ url("assets/img/logo.png") }}">
+    <link href="{{ recurso("assets/css/estilo.css") }}" rel="stylesheet">
+    @stack('styles')
+</head>
+
+<body>
+    <div class="panel-barra d-flex align-items-center justify-content-between px-3 py-2 d-lg-none">
+        <x-logo claro="claro" />
+        <button class="btn text-white fs-3 p-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuPanel" aria-label="Abrir menú">
+            <i class="bi bi-list"></i>
+        </button>
+    </div>
+
+    <div class="panel">
+        <aside class="panel-lado offcanvas-lg offcanvas-start" tabindex="-1" id="menuPanel">
+            <div class="offcanvas-header d-lg-none">
+                <span class="panel-lema">Recepción</span>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#menuPanel" aria-label="Cerrar"></button>
+            </div>
+            <div class="offcanvas-body flex-column p-3">
+                <div class="mb-4 d-none d-lg-block"><x-logo claro="claro" /></div>
+                <nav class="nav flex-column gap-1 mb-auto">
+                    @foreach ($opciones as $clave => [$url, $icono, $texto])
+                        <a class="nav-link {{ ($activo ?? "") === $clave ? "active" : "" }}" href="{{ url($url) }}">
+                            <i class="bi {{ $icono }}"></i> {{ $texto }}
+                            @if ($clave === "mensajes" && $mensajesNoLeidos > 0)
+                                <span class="badge rounded-pill text-bg-danger ms-1">{{ $mensajesNoLeidos }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                    <a class="nav-link" href="{{ url("") }}"><i class="bi bi-box-arrow-up-right"></i> Ver sitio público</a>
+                </nav>
+                <form method="post" action="{{ route('logout') }}" class="mt-4">@csrf<button class="btn btn-outline-light w-100" type="submit">Cerrar sesión</button></form>
+                <div class="panel-lema mt-4">Hospitalidad que deja huellas</div>
+            </div>
+        </aside>
+
+        <main class="panel-contenido">
+            @if ($flash)
+                <div class="alert alert-{{ $flash["ok"] ? "success" : "danger" }}" role="alert">{{ $flash["mensaje"] }}</div>
+            @endif
