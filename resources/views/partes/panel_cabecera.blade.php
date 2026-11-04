@@ -46,5 +46,12 @@
 
         <main class="panel-contenido">
             @if ($flash)
-                <div class="alert alert-{{ $flash["ok"] ? "success" : "danger" }}" role="alert">{{ $flash["mensaje"] }}</div>
+                <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080">
+                    <div id="toastFlash" class="toast align-items-center text-bg-{{ $flash["ok"] ? "success" : "danger" }} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="d-flex">
+                            <div class="toast-body">{{ $flash["mensaje"] }}</div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+                        </div>
+                    </div>
+                </div>
             @endif

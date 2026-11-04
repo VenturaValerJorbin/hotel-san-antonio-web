@@ -3,6 +3,14 @@
 (function () {
     "use strict";
 
+    // ---- Mensaje flash del panel (ej. "Bienvenido, ..." al iniciar sesion, avisos de
+    // CRUD): se muestra como ventana emergente (toast) en la esquina, en vez de un
+    // texto fijo en la pagina. Ver partes/panel_cabecera.blade.php ----
+    const toastFlashEl = document.getElementById("toastFlash");
+    if (toastFlashEl && window.bootstrap) {
+        new bootstrap.Toast(toastFlashEl).show();
+    }
+
     // ---- Modal de confirmacion del panel: reemplaza el confirm() gris del navegador en
     // cualquier formulario con data-confirmar="mensaje" (funciona aunque haya varios en la
     // misma pagina, ej. un boton de check-out por fila en admin/reservas.php) ----
