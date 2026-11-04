@@ -14,7 +14,8 @@ class AuthController extends Controller
         }
         $request->session()->regenerate();
         $request->session()->put('auth_version', Auth::user()->auth_version);
-        return redirect()->intended(route('admin.inicio'));
+        return redirect()->intended(route('admin.inicio'))
+            ->with('flash', ['ok'=>true,'mensaje'=>'Bienvenido, '.Auth::user()->nombres.'.']);
     }
     public function destroy(Request $request)
     {
