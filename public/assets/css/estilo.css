@@ -226,6 +226,7 @@ a:hover { color: var(--rojo-osc); }
 .celda-disponible { background: #DDF3E4; color: #1E6B3A; }
 .celda-reservada { background: #FBEFC9; color: #8A6A12; }
 .celda-ocupada { background: #F8D9D9; color: var(--rojo-osc); }
+.celda-limpieza { background: #D6ECF4; color: #2C7A9E; }
 .celda-mantenimiento { background: #E4E0DD; color: #5c524c; }
 .punto { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .3rem; }
 

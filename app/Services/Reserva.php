@@ -99,7 +99,7 @@ class Reserva
         return $reserva;
     }
 
-    // Tablero de disponibilidad: para cada habitacion y dia, disponible / reservada / ocupada / mantenimiento
+    // Tablero de disponibilidad: para cada habitacion y dia, disponible / reservada / ocupada / limpieza / mantenimiento
     public function tablero(string $desde, int $dias): array
     {
         $this->liberarNoShow();
@@ -117,7 +117,10 @@ class Reserva
                         return $r["estado"] === "checkin" ? "ocupada" : "reservada";
                     }
                 }
-                return "disponible";
+                // Sin reserva activa ese dia: si la habitacion sigue marcada "en limpieza"
+                // (recien liberada por un check-out), se muestra asi en vez de "disponible",
+                // para que recepcion no la ofrezca antes de que el personal confirme que ya se acondiciono.
+                return $hab["estado"] === "limpieza" ? "limpieza" : "disponible";
             }, $fechas);
             $filas[] = ["numero" => $hab["numero"], "tipo" => $hab["tipo"], "celdas" => $celdas];
         }

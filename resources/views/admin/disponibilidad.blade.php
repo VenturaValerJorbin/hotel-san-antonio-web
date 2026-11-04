@@ -6,7 +6,7 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-md-4"><div class="sa-card sa-stat"><i class="bi bi-door-open" style="color:#1E6B3A"></i><div><div class="num">{{ $totales["disponible"] ?? 0 }}</div><div class="text-muted small">Disponibles {{ $desde === date("Y-m-d") ? "hoy" : "el " . fechaLarga($desde) }}</div></div></div></div>
     <div class="col-12 col-md-4"><div class="sa-card sa-stat"><i class="bi bi-calendar-check"></i><div><div class="num">{{ $totales["reservada"] ?? 0 }}</div><div class="text-muted small">Reservadas</div></div></div></div>
-    <div class="col-12 col-md-4"><div class="sa-card sa-stat"><i class="bi bi-people" style="color:var(--rojo)"></i><div><div class="num">{{ ($totales["ocupada"] ?? 0) + ($totales["mantenimiento"] ?? 0) }}</div><div class="text-muted small">Ocupadas o en mantenimiento</div></div></div></div>
+    <div class="col-12 col-md-4"><div class="sa-card sa-stat"><i class="bi bi-people" style="color:var(--rojo)"></i><div><div class="num">{{ ($totales["ocupada"] ?? 0) + ($totales["limpieza"] ?? 0) + ($totales["mantenimiento"] ?? 0) }}</div><div class="text-muted small">Ocupadas, en limpieza o mantenimiento</div></div></div></div>
 </div>
 
 <form class="sa-card sa-card-cuerpo mb-3" method="get">
@@ -53,6 +53,7 @@
         <span><span class="punto" style="background:#1E6B3A"></span>Disponible</span>
         <span><span class="punto" style="background:#D9A521"></span>Reservada</span>
         <span><span class="punto" style="background:var(--rojo)"></span>Ocupada</span>
+        <span><span class="punto" style="background:#2C7A9E"></span>En limpieza</span>
         <span><span class="punto" style="background:#8a807a"></span>Mantenimiento</span>
     </div>
 </div>

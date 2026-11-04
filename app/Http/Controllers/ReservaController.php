@@ -126,7 +126,7 @@ class ReservaController extends Controller
         $tablero = $reservaService->tablero($desde, $dias);
         $totales = $tablero["totales"];
         
-        $textos = ["disponible" => "Disp.", "reservada" => "Res.", "ocupada" => "Ocup.", "mantenimiento" => "Mant."];
+        $textos = ["disponible" => "Disp.", "reservada" => "Res.", "ocupada" => "Ocup.", "limpieza" => "Limp.", "mantenimiento" => "Mant."];
         $diasSemana = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
         return view('admin.disponibilidad', get_defined_vars());
     }
