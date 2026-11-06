@@ -17,4 +17,3 @@ class Habitacion
     }
 }
 
-// ah ya, es un poco complicado di, estudiar nomás. gracias a esto de Eloquent ahora se puede dejas las vistas más limpias verdad, sin php al incio de los html???

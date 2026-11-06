@@ -2,15 +2,22 @@
 namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+// Valida el formulario publico de "hacer una reserva" ANTES de que ReservaController lo reciba.
 class ReservaRequest extends FormRequest
 {
+    // Cualquiera puede intentar reservar (no hay restriccion de rol aqui, es un formulario publico).
     public function authorize(): bool { return true; }
+
+    // Se ejecuta ANTES de las reglas de abajo: limpia el documento (sin espacios, en mayusculas)
+    // para que la validacion no falle por un detalle de formato sin importancia.
     protected function prepareForValidation(): void
     {
         if (is_string($this->numero_documento)) {
             $this->merge(['numero_documento'=>strtoupper(trim($this->numero_documento))]);
         }
     }
+
+    // Una regla por campo del formulario.
     public function rules(): array
     {
         return [
@@ -31,6 +38,8 @@ class ReservaRequest extends FormRequest
             'acepta'=>'accepted',
         ];
     }
+    // Regla extra que no entra en la sintaxis simple de rules(): compara las DOS fechas
+    // entre si (maximo 30 noches). Corre despues, y solo si cada fecha ya paso su propia regla individual.
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
@@ -41,6 +50,8 @@ class ReservaRequest extends FormRequest
             }
         });
     }
+
+    // Mensajes de error en español que ve el huesped (sin esto, saldrian en ingles por defecto).
     public function messages(): array
     {
         return ['required'=>'Completa este campo.','exists'=>'Selecciona una opción disponible.','regex'=>'Revisa el formato de este campo.',
