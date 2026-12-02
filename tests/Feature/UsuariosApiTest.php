@@ -28,6 +28,29 @@ class UsuariosApiTest extends TestCase
             ->assertJsonStructure(['data', 'meta'=>['pagina','ultima_pagina','total']])
             ->assertDontSee('clave')->assertDontSee('auth_version');
     }
+    public function test_json_create_and_update_use_existing_service_rules(): void
+    {
+        $admin=$this->personal('administrador');
+        $this->actingAs($admin);
+        $datos=['nombres'=>'Nuevo Personal', 'correo'=>' NUEVO_API@Test.Example ',
+            'rol_id'=>Rol::where('nombre', 'recepcionista')->value('id'), 'activo'=>1,
+            'password'=>'AccesoSeguro123!', 'password_confirmation'=>'AccesoSeguro123!'];
+        $this->postJson('/admin/api/usuarios', $datos)->assertCreated()
+            ->assertJsonPath('data.correo', 'nuevo_api@test.example')->assertDontSee('clave');
+        $nuevo=Usuario::where('correo', 'nuevo_api@test.example')->firstOrFail();
+        $this->putJson('/admin/api/usuarios/'.$nuevo->id, array_replace($datos,
+            ['nombres'=>'Actualizado', 'password'=>'', 'password_confirmation'=>'']))
+            ->assertOk()->assertJsonPath('data.nombres', 'Actualizado');
+        $this->assertSame('Actualizado', $nuevo->fresh()->nombres);
+    }
+    public function test_json_write_rejects_invalid_data_and_reception(): void
+    {
+        $admin=$this->personal('administrador');
+        $this->actingAs($admin)->postJson('/admin/api/usuarios', [])->assertUnprocessable()
+            ->assertJsonValidationErrors(['nombres','correo','rol_id','activo','password']);
+        $recepcion=$this->personal('recepcionista');
+        $this->actingAs($recepcion)->postJson('/admin/api/usuarios', [])->assertForbidden();
+    }
     public function test_json_detail_uses_model_binding_and_does_not_include_password_hash(): void
     {
         $admin=$this->personal('administrador');

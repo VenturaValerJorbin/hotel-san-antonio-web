@@ -36,6 +36,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
         Route::resource('usuarios', \App\Http\Controllers\UsuarioController::class)->except(['show', 'destroy']);
         Route::get('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'index'])->name('api.usuarios.index');
         Route::get('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'show'])->name('api.usuarios.show');
+        Route::post('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'store'])->name('api.usuarios.store');
+        Route::put('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'update'])->name('api.usuarios.update');
     });
     Route::middleware(['rol:administrador', 'can:permisos.gestionar'])->group(function () {
         Route::get('/permisos', [\App\Http\Controllers\PermisoController::class, 'index'])->name('permisos.index');

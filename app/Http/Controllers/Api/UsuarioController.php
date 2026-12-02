@@ -2,6 +2,8 @@
 namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
+use App\Http\Requests\UsuarioRequest;
+use App\Services\Usuarios;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 class UsuarioController extends Controller
@@ -23,6 +25,21 @@ class UsuarioController extends Controller
     public function show(Usuario $usuario): JsonResponse
     {
         return response()->json(['data' => $this->presentar($usuario->load('rol:id,nombre'))]);
+    }
+    public function store(UsuarioRequest $request, Usuarios $service): JsonResponse
+    {
+        $usuario = $service->guardar(null, $request->validated(), $request->user());
+        return response()->json(['data' => $this->presentar($usuario->load('rol:id,nombre'))], 201)
+            ->header('Location', route('admin.api.usuarios.show', $usuario));
+    }
+    public function update(UsuarioRequest $request, Usuario $usuario, Usuarios $service): JsonResponse
+    {
+        $guardado = $service->guardar($usuario, $request->validated(), $request->user());
+        if ($guardado->id === $request->user()->id) {
+            $request->session()->regenerate();
+            $request->session()->put('auth_version', $guardado->auth_version);
+        }
+        return response()->json(['data' => $this->presentar($guardado->load('rol:id,nombre'))]);
     }
     private function presentar(Usuario $usuario): array
     {
