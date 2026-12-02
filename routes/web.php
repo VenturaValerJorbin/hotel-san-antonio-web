@@ -24,6 +24,7 @@ Route::post('/logout',[AuthController::class,'destroy'])->middleware('auth')->na
 
 Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol:administrador,recepcionista'])->group(function () {
     Route::get('/', [\App\Http\Controllers\PanelController::class, 'index'])->name('inicio');
+    Route::get('/api/perfil/{usuario}', [\App\Http\Controllers\Api\PerfilController::class, 'show'])->name('api.perfil.show');
     Route::get('/reservas',[ReservaController::class,'reservas'])->middleware('can:reservas.ver')->name('reservas');
     Route::get('/checkin',[ReservaController::class,'checkin'])->middleware('can:reservas.checkin')->name('checkin');
     Route::get('/disponibilidad',[ReservaController::class,'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');

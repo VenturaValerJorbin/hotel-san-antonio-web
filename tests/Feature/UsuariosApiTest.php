@@ -51,6 +51,15 @@ class UsuariosApiTest extends TestCase
         $recepcion=$this->personal('recepcionista');
         $this->actingAs($recepcion)->postJson('/admin/api/usuarios', [])->assertForbidden();
     }
+    public function test_personal_profile_rejects_another_users_id_even_with_a_valid_session(): void
+    {
+        $propio=$this->personal('recepcionista');
+        $ajeno=$this->personal('recepcionista');
+        $this->getJson('/admin/api/perfil/'.$propio->id)->assertUnauthorized();
+        $this->actingAs($propio)->getJson('/admin/api/perfil/'.$propio->id)->assertOk()
+            ->assertJsonPath('data.id', $propio->id)->assertDontSee($propio->clave);
+        $this->getJson('/admin/api/perfil/'.$ajeno->id)->assertNotFound();
+    }
     public function test_json_detail_uses_model_binding_and_does_not_include_password_hash(): void
     {
         $admin=$this->personal('administrador');
