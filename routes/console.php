@@ -1,4 +1,5 @@
 <?php
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -33,18 +34,31 @@ Artisan::command('hotel:usuario {correo} {--nombre=} {--rol=administrador}', fun
         return 1;
     }
 
+$creado = DB::transaction(function () use ($rol, $nombre, $correo, $clave) {
     $role = Rol::firstOrCreate(['nombre' => $rol]);
+    $rolNuevo = $role->wasRecentlyCreated;
+    $role = Rol::whereKey($role->id)->lockForUpdate()->firstOrFail();
 
-    if ($role->wasRecentlyCreated) {
+    if ($rol === 'superadministrador'
+        && Usuario::where('rol_id', $role->id)->lockForUpdate()->first(['id'])) {
+        return false;
+    }
+
+    if ($rolNuevo) {
         foreach (config('permisos.catalogo') as $nombrePermiso => $descripcion) {
-            \App\Models\Permiso::firstOrCreate(['nombre' => $nombrePermiso], compact('descripcion'));
+            \App\Models\Permiso::firstOrCreate(
+                ['nombre' => $nombrePermiso],
+                compact('descripcion')
+            );
         }
 
         $permisos = $rol === 'recepcionista'
             ? config('permisos.recepcionista')
             : array_keys(config('permisos.catalogo'));
 
-        $role->permisos()->sync(\App\Models\Permiso::whereIn('nombre', $permisos)->pluck('id'));
+        $role->permisos()->sync(
+            \App\Models\Permiso::whereIn('nombre', $permisos)->pluck('id')
+        );
     }
 
     Usuario::create([
@@ -55,6 +69,14 @@ Artisan::command('hotel:usuario {correo} {--nombre=} {--rol=administrador}', fun
         'activo' => true,
     ]);
 
-    $this->info('Usuario creado. Ya puede iniciar sesión.');
-    return 0;
+    return true;
+});
+
+if (!$creado) {
+    $this->error('Ya existe una cuenta de superadministrador.');
+    return 1;
+}
+
+$this->info('Usuario creado. Ya puede iniciar sesión.');
+return 0;
 })->purpose('Crear un usuario del personal sin reemplazar cuentas existentes');
