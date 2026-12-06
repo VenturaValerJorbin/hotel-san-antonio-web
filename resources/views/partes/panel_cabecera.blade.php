@@ -39,8 +39,24 @@
                     @endforeach
                     <a class="nav-link" href="{{ url("") }}"><i class="bi bi-box-arrow-up-right"></i> Ver sitio público</a>
                 </nav>
-                <form method="post" action="{{ route('logout') }}" class="mt-4">@csrf<button class="btn btn-outline-light w-100" type="submit">Cerrar sesión</button></form>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a href="{{ route('admin.perfil') }}"
+                    class="btn btn-outline-light flex-fill {{ request()->routeIs('admin.perfil') ? 'active' : '' }}"
+                    @if (request()->routeIs('admin.perfil')) aria-current="page" @endif>
+                    Ver mi perfil
+                        </a>
+
+                        <form method="post" action="{{ route('logout') }}" class="flex-fill">
+                        @csrf
+                        <button class="btn btn-outline-light w-100" type="submit">
+                        Cerrar sesión
+                        </button>
+                        </form>
+                    </div>
+
                 <div class="panel-lema mt-4">Hospitalidad que deja huellas</div>
+
             </div>
         </aside>
 
