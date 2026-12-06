@@ -22,44 +22,37 @@ Route::middleware('guest')->group(function () {
 });
 Route::post('/logout',[AuthController::class,'destroy'])->middleware('auth')->name('logout');
 
-Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol:administrador,recepcionista'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol:superadministrador,administrador,recepcionista'])->group(function () {
     Route::get('/', [\App\Http\Controllers\PanelController::class, 'index'])->name('inicio');
     Route::get('/api/perfil/{usuario}', [\App\Http\Controllers\Api\PerfilController::class, 'show'])->name('api.perfil.show');
+    Route::get('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'show'])->name('perfil');
+    Route::get('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'foto'])->name('perfil.foto');
+    Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])->name('perfil.foto.update');
+    Route::get('/reservas', [ReservaController::class, 'reservas'])->middleware('can:reservas.ver')->name('reservas');
+    Route::get('/checkin', [ReservaController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin');
+    Route::get('/disponibilidad', [ReservaController::class, 'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');
+    Route::get('/mensajes', [ContactoController::class, 'mensajes'])->middleware('can:mensajes.gestionar')->name('mensajes');
+    Route::post('/checkin', [OperacionController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin.store');
+    Route::post('/checkout', [OperacionController::class, 'checkout'])->middleware('can:reservas.checkout')->name('checkout.store');
+    Route::post('/mensajes/leido', [OperacionController::class, 'mensajeLeido'])->middleware('can:mensajes.gestionar')->name('mensajes.leido');
 
-    Route::get('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'show'])
-        ->name('perfil');
-
-    Route::get('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'foto'])
-        ->name('perfil.foto');
-
-    Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])
-        ->name('perfil.foto.update');
-
-    Route::get('/reservas',[ReservaController::class,'reservas'])->middleware('can:reservas.ver')->name('reservas');
-    Route::get('/checkin',[ReservaController::class,'checkin'])->middleware('can:reservas.checkin')->name('checkin');
-    Route::get('/disponibilidad',[ReservaController::class,'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');
-    Route::get('/mensajes',[ContactoController::class,'mensajes'])->middleware('can:mensajes.gestionar')->name('mensajes');
-    Route::post('/checkin',[OperacionController::class,'checkin'])->middleware('can:reservas.checkin')->name('checkin.store');
-    Route::post('/checkout',[OperacionController::class,'checkout'])->middleware('can:reservas.checkout')->name('checkout.store');
-    Route::post('/mensajes/leido',[OperacionController::class,'mensajeLeido'])->middleware('can:mensajes.gestionar')->name('mensajes.leido');
-
-
-    Route::middleware(['rol:administrador', 'can:usuarios.gestionar'])->group(function () {
+    Route::middleware(['rol:superadministrador,administrador', 'can:usuarios.gestionar'])->group(function () {
         Route::resource('usuarios', \App\Http\Controllers\UsuarioController::class)->except(['show', 'destroy']);
         Route::get('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'index'])->name('api.usuarios.index');
         Route::get('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'show'])->name('api.usuarios.show');
         Route::post('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'store'])->name('api.usuarios.store');
         Route::put('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'update'])->name('api.usuarios.update');
     });
-    Route::middleware(['rol:administrador', 'can:permisos.gestionar'])->group(function () {
+
+    Route::middleware(['rol:superadministrador,administrador', 'can:permisos.gestionar'])->group(function () {
         Route::get('/permisos', [\App\Http\Controllers\PermisoController::class, 'index'])->name('permisos.index');
         Route::put('/permisos/{rol}', [\App\Http\Controllers\PermisoController::class, 'update'])->name('permisos.update');
     });
 
     Route::middleware('can:habitaciones.gestionar')->group(function () {
-        Route::get('/habitaciones',[HabitacionController::class,'gestion_habitaciones'])->name('habitaciones');
-        Route::post('/habitaciones',[OperacionController::class,'habitacion'])->name('habitaciones.store');
-        Route::post('/habitaciones/eliminar',[OperacionController::class,'eliminarHabitacion'])->name('habitaciones.destroy');
+        Route::get('/habitaciones', [HabitacionController::class, 'gestion_habitaciones'])->name('habitaciones');
+        Route::post('/habitaciones', [OperacionController::class, 'habitacion'])->name('habitaciones.store');
+        Route::post('/habitaciones/eliminar', [OperacionController::class, 'eliminarHabitacion'])->name('habitaciones.destroy');
     });
 });
 
