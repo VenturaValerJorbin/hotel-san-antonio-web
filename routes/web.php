@@ -25,6 +25,16 @@ Route::post('/logout',[AuthController::class,'destroy'])->middleware('auth')->na
 Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol:administrador,recepcionista'])->group(function () {
     Route::get('/', [\App\Http\Controllers\PanelController::class, 'index'])->name('inicio');
     Route::get('/api/perfil/{usuario}', [\App\Http\Controllers\Api\PerfilController::class, 'show'])->name('api.perfil.show');
+
+    Route::get('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'show'])
+        ->name('perfil');
+
+    Route::get('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'foto'])
+        ->name('perfil.foto');
+
+    Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])
+        ->name('perfil.foto.update');
+
     Route::get('/reservas',[ReservaController::class,'reservas'])->middleware('can:reservas.ver')->name('reservas');
     Route::get('/checkin',[ReservaController::class,'checkin'])->middleware('can:reservas.checkin')->name('checkin');
     Route::get('/disponibilidad',[ReservaController::class,'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');
@@ -32,6 +42,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
     Route::post('/checkin',[OperacionController::class,'checkin'])->middleware('can:reservas.checkin')->name('checkin.store');
     Route::post('/checkout',[OperacionController::class,'checkout'])->middleware('can:reservas.checkout')->name('checkout.store');
     Route::post('/mensajes/leido',[OperacionController::class,'mensajeLeido'])->middleware('can:mensajes.gestionar')->name('mensajes.leido');
+
 
     Route::middleware(['rol:administrador', 'can:usuarios.gestionar'])->group(function () {
         Route::resource('usuarios', \App\Http\Controllers\UsuarioController::class)->except(['show', 'destroy']);
