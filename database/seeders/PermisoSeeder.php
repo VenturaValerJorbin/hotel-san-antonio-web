@@ -9,8 +9,8 @@ class PermisoSeeder extends Seeder
         foreach (config('permisos.catalogo') as $nombre => $descripcion) {
             Permiso::updateOrCreate(compact('nombre'), compact('descripcion'));
         }
-        foreach (Rol::whereIn('nombre', ['administrador', 'recepcionista'])->get() as $rol) {
-            $nombres = $rol->nombre === 'administrador'
+        foreach (Rol::whereIn('nombre', ['administrador', 'recepcionista', 'superadministrador'])->get() as $rol) {
+            $nombres = $rol->nombre !== 'recepcionista'
                 ? array_keys(config('permisos.catalogo')) : config('permisos.recepcionista');
             $rol->permisos()->syncWithoutDetaching(Permiso::whereIn('nombre', $nombres)->pluck('id'));
         }
