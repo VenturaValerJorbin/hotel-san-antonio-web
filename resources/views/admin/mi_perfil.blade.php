@@ -42,15 +42,43 @@
             </div>
 
             <hr>
+            @if (session('nombre_guardado'))
+    <div class="alert alert-success" role="status">
+        {{ session('nombre_guardado') }}
+    </div>
+@endif
 
-            <dl class="row mb-0">
-                <dt class="col-sm-3">Nombre</dt>
-                <dd class="col-sm-9">{{ $usuario->nombres }}</dd>
-                <dt class="col-sm-3">Rol actual</dt>
-                <dd class="col-sm-9">
-                    {{ \Illuminate\Support\Str::headline($usuario->rol->nombre) }}
-                </dd>
-            </dl>
+<form action="{{ route('admin.perfil.nombre.update') }}" method="POST" class="mb-4">
+    @csrf
+    @method('PATCH')
+
+    <label for="nombres" class="form-label fw-semibold">Nombre</label>
+    <div class="row g-2 align-items-start">
+        <div class="col-sm-7 col-lg-5">
+            <input id="nombres" name="nombres" type="text"
+                   class="form-control @error('nombres') is-invalid @enderror"
+                   value="{{ old('nombres', $usuario->nombres) }}"
+                   minlength="3" maxlength="80" autocomplete="name" required>
+
+            @error('nombres')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+        <div class="col-sm-auto">
+            <button type="submit" class="btn btn-danger">Guardar nombre</button>
+        </div>
+    </div>
+</form>
+
+<dl class="row mb-0">
+    <dt class="col-sm-3">Correo de acceso</dt>
+    <dd class="col-sm-9">{{ $usuario->correo }}</dd>
+
+    <dt class="col-sm-3">Rol actual</dt>
+    <dd class="col-sm-9">
+        {{ \Illuminate\Support\Str::headline($usuario->rol->nombre) }}
+    </dd>
+</dl>
         </div>
     </div>
 @endsection

@@ -16,6 +16,19 @@ class MiPerfilController extends Controller
         ]);
     }
 
+    public function updateNombre(Request $request)
+{
+    $datos = $request->validate([
+        'nombres' => ['required', 'string', 'min:3', 'max:80'],
+    ]);
+
+    $usuario = $request->user();
+    $usuario->nombres = $datos['nombres'];
+    $usuario->save();
+
+    return redirect()->route('admin.perfil')
+        ->with('nombre_guardado', 'Tu nombre se actualizó.');
+}
     public function updateFoto(Request $request)
     {
         $request->validate([
