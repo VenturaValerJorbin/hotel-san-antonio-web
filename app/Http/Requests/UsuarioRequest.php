@@ -23,7 +23,7 @@ class UsuarioRequest extends FormRequest
             // unique()->ignore(...): el correo no debe repetirse con OTRO usuario, pero se
             // permite que coincida consigo mismo cuando se esta EDITANDO (no creando).
             'correo' => ['required', 'email', 'max:100', Rule::unique('usuario', 'correo')->ignore($this->route('usuario'))],
-            'rol_id' => ['required', 'integer', Rule::exists('rol', 'id')->whereIn('nombre', ['administrador', 'recepcionista'])],
+            'rol_id' => ['required','integer', Rule::exists('rol', 'id')->whereIn('nombre', $this->user()->rolesQuePuedeGestionar()),],
             'activo' => ['required', 'boolean'],
             // La contraseña es obligatoria solo al CREAR (si $this->route('usuario') esta vacio);
             // al editar, se puede dejar en blanco para no cambiarla. Password::min(12)->letters()->numbers()
