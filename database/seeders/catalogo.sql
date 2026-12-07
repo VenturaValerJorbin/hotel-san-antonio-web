@@ -1,4 +1,4 @@
-INSERT INTO rol (id, nombre) VALUES (1, 'administrador'),(2, 'recepcionista');
+INSERT INTO rol (id, nombre) VALUES (1, 'administrador'),(2, 'recepcionista'),(3, 'superadministrador');
 
 
 
