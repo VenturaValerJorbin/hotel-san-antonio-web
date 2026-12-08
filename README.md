@@ -19,7 +19,7 @@ Las cuentas existentes se conservan: Laravel utiliza `usuario.correo`, `usuario.
 C:\xampp\php\php.exe artisan hotel:usuario correo@ejemplo.com --nombre="Nombre del personal" --rol=administrador
 ```
 
-También admite `--rol=recepcionista`. No sobrescribe cuentas existentes. El administrador gestiona todos los módulos. Por defecto, recepción puede gestionar reservas, entradas, salidas, disponibilidad y mensajes; sus permisos se ajustan desde el panel.
+También admite `--rol=recepcionista` y `--rol=superadministrador`. El comando conserva las cuentas existentes y limita la creación a una cuenta de superadministrador. Por defecto, recepción puede gestionar reservas, entradas, salidas, disponibilidad y mensajes. Sus permisos se ajustan desde el panel.
 
 ## Organización MVC
 
@@ -160,9 +160,9 @@ La conversión tiene respaldo en `storage/backups/blade-antes-20261029-181928.zi
 
 ## Usuarios, permisos y seguridad (Unidad II)
 
-En el panel, **Usuarios** permite buscar, crear y editar cuentas del personal, asignar uno de los dos roles y activar o desactivar el acceso. No elimina cuentas. La contraseña solo se cambia si se completa el campo opcional; nunca se muestra ni se guarda en texto plano. No se permite desactivar la propia cuenta ni cambiar su propio rol, y el servicio mantiene al menos un administrador activo.
+**Usuarios** permite buscar, crear, editar y desactivar cuentas del personal según la jerarquía. El superadministrador gestiona cuentas de administrador y de recepción. El administrador con permiso de gestión administra cuentas de recepción. Cada integrante puede actualizar su nombre y su foto desde **Mi perfil**. Los cambios de contraseña desde Usuarios se aplican al completar el campo correspondiente y la clave se guarda como hash.
 
-**Permisos** permite ajustar por operación el acceso de recepción. El administrador conserva todos los permisos. Las rutas comprueban las autorizaciones mediante Gates y `can`; ocultar un enlace no sustituye el control del servidor. Las tablas `permiso` y `permiso_rol` representan el catálogo y su relación con cada rol. Los valores iniciales están en `config/permisos.php` y `PermisoSeeder`. No ejecutar nuevamente ese seeder para actualizar una instalación: restaura permisos predeterminados que el administrador podría haber retirado.
+**Permisos** permite al superadministrador ajustar el acceso de administradores y de recepción. Un administrador con permiso de gestión puede ajustar los permisos operativos de recepción. La cuenta de superadministrador se crea por consola y conserva acceso a todas las operaciones del catálogo. Las rutas y la API comprueban en el servidor tanto el permiso como el alcance del rol. Las tablas `permiso` y `permiso_rol` representan el catálogo y su relación con cada rol. Los valores iniciales están en `config/permisos.php` y `PermisoSeeder`. No ejecutar nuevamente ese seeder para actualizar una instalación: restaura permisos predeterminados que el administrador podría haber retirado.
 
 La migración `2026_10_30_000002_add_permissions_and_session_version` añade esas tablas y `usuario.auth_version`, sin reemplazar huéspedes, reservas, pagos ni contraseñas. Cambiar contraseña, rol o estado incrementa la versión y expira las sesiones anteriores en su siguiente petición. Al desplegar esta actualización, las sesiones anteriores a la versión deberán iniciar sesión otra vez.
 
@@ -172,7 +172,7 @@ Antes de publicar con HTTPS: configurar `APP_ENV=production`, `APP_DEBUG=false`,
 
 Los servicios reciben sus repositorios por constructor; Laravel entrega la misma conexión a las transacciones y consultas. `DescuentoReserva` contiene la regla de descuentos aislada y `LimiteIntento` recibe la IP como dato, sin depender del request global. Los layouts ofrecen `@stack('styles')` y `@stack('scripts')`; las páginas pueden usar `@push` con archivos externos cuando necesiten recursos específicos.
 
-Pruebas añadidas: altas/edición/desactivación de personal, validaciones y contraseñas, último administrador, CSRF, permisos por ruta, revocación de sesiones, escape de nombres, cabeceras en errores y redirecciones, descuentos y servicios con repositorios simulados sin MySQL. `tools/check-fresh-install.php` verifica migraciones y datos iniciales en una base temporal del servidor 3308 y elimina únicamente esa base creada por la propia ejecución.
+Pruebas de altas/edición/desactivación de personal, validación de datos y contraseñas, jerarquía de roles, CSRF, permisos por ruta, revocación de sesiones, escape de nombres, cabeceras en errores y redirecciones, descuentos y servicios con repositorios simulados sin MySQL. `tools/check-fresh-install.php` verifica migraciones y datos iniciales en una base temporal del servidor 3308 y elimina únicamente esa base creada por la propia ejecución.
 
 Referencias técnicas: [Gates y autorización de Laravel 12](https://laravel.com/docs/12.x/authorization), [sesiones de Laravel](https://laravel.com/docs/12.x/session), [CSP de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html).
 
