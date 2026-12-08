@@ -23,7 +23,7 @@
                                 @foreach ($tipos as $t)
                                     <option value="{{ $t->id }}" data-precio="{{ $t->precioNoche }}" data-nombre="{{ $t->nombre }}"
                                         data-pisos="{{ implode(",", $t->pisos) }}" {{ $tipoElegido === (string) $t->id ? "selected" : "" }}>
-                                        {{ $t->nombre }} · {{ $t->capacidad }} {{ $t->capacidad === 1 ? "persona" : "personas" }} · {{ soles($t->precioNoche) }} por noche
+                                        {{ $t->nombre }} · {{ $t->descripcion }} · {{ $t->capacidad }} {{ $t->capacidad === 1 ? "persona" : "personas" }} · {{ soles($t->precioNoche) }} por noche
                                     </option>
                                 @endforeach
                             </select>

@@ -86,7 +86,7 @@ class Habitacion
     private function aTipoDto(TipoHabitacionDAO $dao, array $t, ?int $libres = null): TipoHabitacionDTO
     {
         return new TipoHabitacionDTO(
-            $t["id"], $t["nombre"], $t["descripcion"], $t["detalle"] ?? "", $t["capacidad"], $t["precio_noche"],
+            $t["id"], $t["nombre_publico"] ?? $t["nombre"], $t["descripcion"], $t["detalle"] ?? "", $t["capacidad"], $t["precio_noche"],
             $dao->servicios($t["id"]), $dao->fotos($t["id"]), $libres, $dao->pisos($t["id"])
         );
     }

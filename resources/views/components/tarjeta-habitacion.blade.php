@@ -12,11 +12,7 @@
                 </div>
                 <div class="sa-precio">{{ soles($tipo->precioNoche) }}<small>por noche</small></div>
             </div>
-            <div class="my-3">
-                @foreach (array_slice($tipo->servicios, 0, 3) as $servicio)
-                    <span class="sa-servicio"><i class="bi {{ $servicio['icono'] }}"></i>{{ $servicio['nombre'] }}</span>
-                @endforeach
-            </div>
+            <p class="text-muted small my-3">{{ $tipo->descripcion }}</p>
             <div class="mt-auto">
                 @if ($tipo->libres !== null)
                     <div class="small mb-2 {{ $tipo->libres > 0 ? 'text-success' : 'text-danger' }} fw-bold">

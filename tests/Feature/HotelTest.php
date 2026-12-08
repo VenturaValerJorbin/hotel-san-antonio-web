@@ -23,16 +23,21 @@ class HotelTest extends TestCase
         return Usuario::create(['rol_id'=>Rol::where('nombre',$rol)->value('id'),'nombres'=>'Personal de prueba',
             'correo'=>$rol.'@test.example','clave'=>Hash::make('ClaveSoloPruebas123!'),'activo'=>1]);
     }
+    private function tipoEjecutiva(): int
+    {
+        return (int) TipoHabitacion::where('nombre', 'Ejecutiva')->firstOrFail()->id;
+    }
+
     private function datos(array $extra=[]): array
     {
-        return array_replace(['tipo_id'=>1,'piso'=>0,'plan_pension_id'=>1,'fecha_ingreso'=>date('Y-m-d'),
+        return array_replace(['tipo_id'=>$this->tipoEjecutiva(),'piso'=>0,'plan_pension_id'=>1,'fecha_ingreso'=>date('Y-m-d'),
             'fecha_salida'=>date('Y-m-d',strtotime('+2 days')),'tipo_documento'=>'DNI','numero_documento'=>'76543210',
             'nombre_completo'=>'Ana Torres','telefono'=>'914137531','correo'=>'ana@test.example',
             'modalidad_pago'=>'completo','metodo_pago'=>'yape','acepta'=>'on','num_huespedes'=>1],$extra);
     }
     public function test_public_pages_and_old_links_render(): void
     {
-        foreach (['/','/habitaciones','/habitacion?id=1','/reservar','/restaurante','/puntos','/contacto','/comprobante',
+        foreach (['/','/habitaciones','/habitacion?id='.$this->tipoEjecutiva(),'/reservar','/restaurante','/puntos','/contacto','/comprobante',
             '/nosotros','/ubicacion','/recomendaciones','/terminos','/privacidad','/libro-reclamaciones','/login'] as $url) {
             $this->get($url)->assertOk()->assertSee('San Antonio');
         }
@@ -122,6 +127,33 @@ class HotelTest extends TestCase
         $next=$service->reservar($this->datos(['tipo_id'=>$tipo->id,'fecha_ingreso'=>date('Y-m-d',strtotime('+2 days')),'fecha_salida'=>date('Y-m-d',strtotime('+3 days'))]));
         $this->assertNotEmpty($next['codigo']);
     }
+    public function test_inventory_prices_availability_and_booked_room_type(): void
+    {
+        $pisos = Habitacion::where('activo', 1)
+            ->selectRaw('piso, COUNT(*) as cantidad')->groupBy('piso')->orderBy('piso')->pluck('cantidad', 'piso')->all();
+        $this->assertEquals([1 => 6, 2 => 10, 3 => 9], $pisos);
+        $this->assertDatabaseMissing('habitacion', ['numero' => '306']);
+        $this->assertEquals(170, Habitacion::where('numero', '101')->firstOrFail()->tipo->precio_noche);
+
+        $tipo = TipoHabitacion::where('nombre', 'Ejecutiva especial')->firstOrFail();
+        $this->get('/habitacion?id='.$tipo->id)->assertOk()->assertSee('Con frigobar y agua caliente.');
+        $reserva = app(ReservaService::class)->reservar($this->datos(['tipo_id' => $tipo->id, 'piso' => 1]));
+        $this->assertSame('103', $reserva['habitacion']);
+        $this->assertEquals(280, $reserva['total']);
+
+        $fechas = $this->datos();
+        $libres = app(\App\Repositories\TipoHabitacion::class)->disponibles($fechas['fecha_ingreso'], $fechas['fecha_salida']);
+        $this->assertEquals(1, $libres[$tipo->id]);
+
+        $confirmada = Reserva::where('codigo', $reserva['codigo'])->firstOrFail();
+        $this->assertSame('Ejecutiva', $confirmada->tipo_habitacion_nombre);
+        $confirmada->habitacion->update(['tipo_id' => TipoHabitacion::where('nombre', 'Matrimonial')->firstOrFail()->id]);
+
+        $detalle = app(\App\Repositories\Reserva::class)->detalle($confirmada->id);
+        $this->assertSame('Ejecutiva', $detalle['tipo']);
+        $this->assertEquals(140, $detalle['precio_noche']);
+    }
+
     public function test_contact_and_room_crud(): void
     {
         $this->post('/contacto',['nombre'=>'Ana Torres','correo'=>'ana@test.example','telefono'=>'914137531','asunto'=>'consulta','mensaje'=>'Consulta de habitaciones disponibles.'])->assertRedirect('/contacto');
@@ -129,7 +161,7 @@ class HotelTest extends TestCase
         $this->actingAs($this->personal());
         $this->post('/admin/mensajes/leido',['id'=>$message->id])->assertRedirect('/admin/mensajes');
         $this->assertEquals(1,$message->fresh()->leido);
-        $data=['numero'=>'T999','piso'=>1,'tipo_id'=>1,'estado'=>'disponible','descripcion'=>'Prueba'];
+        $data=['numero'=>'T999','piso'=>1,'tipo_id'=>$this->tipoEjecutiva(),'estado'=>'disponible','descripcion'=>'Prueba'];
         $this->post('/admin/habitaciones',$data)->assertSessionHasNoErrors()->assertRedirect('/admin/habitaciones');
         $room=Habitacion::where('numero','T999')->firstOrFail();
         $this->post('/admin/habitaciones',$data+['id'=>$room->id])->assertRedirect('/admin/habitaciones');

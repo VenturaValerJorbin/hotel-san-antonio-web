@@ -25,7 +25,7 @@
                 <option value="">Selecciona...</option>
                 @foreach ($tipos as $t)
                     <option value="{{ $t->id }}" {{ (string) old("tipo_id", $editar->tipoId ?? "") === (string) $t->id ? "selected" : "" }}>
-                        {{ $t->nombre }} ({{ soles($t->precioNoche) }})
+                        {{ $t->nombre }} · {{ $t->descripcion }} ({{ soles($t->precioNoche) }})
                     </option>
                 @endforeach
             </select>
@@ -61,7 +61,12 @@
                     <tr>
                         <td class="fw-bold">{{ $h->numero }}</td>
                         <td>{{ $h->piso }}</td>
-                        <td>{{ $h->tipo }}</td>
+                        <td>
+                            {{ $h->tipo }}
+                            @if ($h->descripcion)
+                                <div class="small text-muted">{{ $h->descripcion }}</div>
+                            @endif
+                        </td>
                         <td class="text-end">{{ soles($h->precioNoche) }}</td>
                         <td>{{ $estados[$h->estado] ?? $h->estado }}</td>
                         <td>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Pago;
+use App\Models\TipoHabitacion;
 use App\Services\PagoReserva;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
@@ -35,7 +36,8 @@ class PagoReservaTest extends TestCase
     private function reservar(string $modalidad = 'completo'): Pago
     {
         $respuesta = $this->post('/reservas', [
-            'tipo_id' => 1, 'plan_pension_id' => 1, 'fecha_ingreso' => date('Y-m-d'),
+            'tipo_id' => TipoHabitacion::where('nombre', 'Ejecutiva')->firstOrFail()->id,
+            'plan_pension_id' => 1, 'fecha_ingreso' => date('Y-m-d'),
             'fecha_salida' => date('Y-m-d', strtotime('+2 days')), 'tipo_documento' => 'DNI',
             'numero_documento' => '70000001', 'nombre_completo' => 'Carlos Pérez Díaz',
             'telefono' => '999111222', 'correo' => 'carlos@example.com',
