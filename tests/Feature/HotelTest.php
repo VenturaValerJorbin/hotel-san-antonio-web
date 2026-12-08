@@ -91,6 +91,29 @@ class HotelTest extends TestCase
         $this->post('/admin/checkout',['id'=>$reserva->id]);
         $this->assertEquals($points,DB::table('movimiento_puntos')->where('reserva_id',$reserva->id)->count());
     }
+    public function test_returning_guests_keep_email_when_a_new_reservation_leaves_it_blank(): void
+    {
+        $this->post('/reservas', $this->datos())->assertSessionHas('flash.ok', true);
+        $huesped = Huesped::where('numero_documento', '76543210')->firstOrFail();
+
+        $sinCorreo = $this->datos([
+            'fecha_ingreso' => today()->addDays(2)->toDateString(),
+            'fecha_salida' => today()->addDays(3)->toDateString(),
+            'telefono' => '914137532',
+        ]);
+        unset($sinCorreo['correo']);
+        $this->post('/reservas', $sinCorreo)->assertSessionHas('flash.ok', true);
+        $this->assertSame('ana@test.example', $huesped->fresh()->correo);
+        $this->assertSame('914137532', $huesped->fresh()->telefono);
+
+        $this->post('/reservas', $this->datos([
+            'fecha_ingreso' => today()->addDays(3)->toDateString(),
+            'fecha_salida' => today()->addDays(4)->toDateString(),
+            'correo' => 'nuevo@test.example',
+        ]))->assertSessionHas('flash.ok', true);
+        $this->assertSame('nuevo@test.example', $huesped->fresh()->correo);
+    }
+
     public function test_invalid_reservations_leave_no_records(): void
     {
         $before=Reserva::count();
