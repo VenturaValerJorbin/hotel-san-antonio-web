@@ -49,7 +49,15 @@ Las vistas no abren conexiones ni consultan la base directamente. Los formulario
 - Gestión de habitaciones, contacto, mensajes, restaurante e información turística y legal.
 - Redirecciones desde las antiguas direcciones `.php` a las rutas de Laravel.
 
-**Los pagos siguen siendo simulados**, como en el proyecto original. Esta migración no integra una pasarela real. La aplicación no está publicada en Internet.
+**El pago local simulado sigue disponible por defecto.** Para la demostración también se puede usar Checkout Pro en modo de prueba. La aplicación no está publicada en Internet.
+
+### Activar Mercado Pago de prueba
+
+1. En Mercado Pago Developers, crea una integración de **Checkout Pro con Orders API** para Perú. Copia el **Access Token del entorno de prueba** al `.env` local como `MERCADO_PAGO_ACCESS_TOKEN` y activa `MERCADO_PAGO_PRUEBAS=true`.
+2. Configura `APP_URL` con la dirección del sitio a la que regresará el navegador. Para una prueba con retorno y notificaciones desde Internet, usa una URL HTTPS que llegue a tu instalación de prueba.
+3. Ejecuta `php artisan config:clear` y `php artisan migrate`. Abre Reservar, elige pago total o adelanto si el huésped tiene los puntos requeridos, y continúa a Mercado Pago con una tarjeta de prueba.
+4. En el panel de Mercado Pago, si dispones de una URL HTTPS pública, configura el evento **Order** del entorno de prueba en `/pagos/mercado-pago/webhook` y coloca la firma secreta en `MERCADO_PAGO_WEBHOOK_SECRET`. El retorno del navegador también verifica la orden aunque no se haya configurado el webhook.
+5. Para reconciliar pagos pendientes y liberar reservas de prueba abandonadas, ejecuta `php artisan schedule:work` en otra terminal o `php artisan hotel:conciliar-pagos` al probar manualmente. Las órdenes duran 30 minutos. La habitación se libera cuando Mercado Pago devuelve un estado terminal sin pago, o cuando transcurre ese plazo sin que se haya abierto una orden.
 
 ## Base existente y respaldo
 

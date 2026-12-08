@@ -70,7 +70,8 @@
             </dl>
             @foreach ($reserva["pagos"] as $p)
                 <p class="small text-muted mb-1">
-                    <i class="bi bi-receipt"></i> {{ soles($p["monto"]) }} por {{ $metodos[$p["metodo"]] ?? $p["metodo"] }}
+                    <i class="bi bi-receipt"></i> {{ soles($p["monto"]) }} por {{ $p['pasarela'] === 'mercadopago_prueba' ? 'Mercado Pago (prueba)' : ($metodos[$p["metodo"]] ?? $p["metodo"]) }}
+                    @if ($p['estado'] !== 'aprobado') · {{ ucfirst($p['estado']) }} @endif
                     @if ($p["fecha_pago"]) · {{ fechaLarga($p["fecha_pago"]) }}@endif
                 </p>
             @endforeach

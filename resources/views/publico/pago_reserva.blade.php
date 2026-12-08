@@ -12,6 +12,10 @@
             <p class="alert alert-warning" role="alert">{{ session('error_pago') }}</p>
         @endif
 
+        @if ($verificacionPendiente)
+            <p class="alert alert-warning" role="alert">No pudimos verificar el estado en Mercado Pago. Puedes consultarlo de nuevo en unos instantes.</p>
+        @endif
+
         @if ($pago->estado === 'aprobado')
             <p class="alert alert-success">Pago aprobado. Tu reserva está confirmada.</p>
             <a class="btn-sa text-decoration-none" href="{{ route('comprobante', [
@@ -23,6 +27,9 @@
                 @csrf
                 <button type="submit" class="btn-sa">Continuar a Mercado Pago</button>
             </form>
+            @if ($pago->mp_orden)
+                <a class="btn btn-link px-0 mt-2" href="{{ route('pagos.mercado-pago.estado', $pago->mp_referencia) }}">Actualizar estado del pago</a>
+            @endif
         @else
             <p class="alert alert-warning">El pago no se completó. Puedes volver a reservar.</p>
             <a class="btn-sa text-decoration-none" href="{{ route('reservar') }}">Volver a reservar</a>

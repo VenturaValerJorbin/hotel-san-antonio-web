@@ -61,6 +61,30 @@ class MercadoPago
         return $orden;
     }
 
+    public function firmaValida(string $orden, string $firma, string $solicitud): bool
+    {
+        $secreto = (string) config('services.mercado_pago.webhook_secret');
+        if ($secreto === '' || $solicitud === '' || !self::esOrdenDePrueba($orden)) {
+            return false;
+        }
+
+        $partes = [];
+        foreach (explode(',', $firma) as $componente) {
+            [$clave, $valor] = array_pad(explode('=', trim($componente), 2), 2, '');
+            $partes[$clave] = $valor;
+        }
+
+        $ts = $partes['ts'] ?? '';
+        $hash = $partes['v1'] ?? '';
+        if (!ctype_digit($ts) || !preg_match('/\A[a-f0-9]{64}\z/', $hash)) {
+            return false;
+        }
+
+        $manifest = 'id:'.strtolower($orden).";request-id:$solicitud;ts:$ts;";
+
+        return hash_equals(hash_hmac('sha256', $manifest, $secreto), $hash);
+    }
+
     public static function esOrdenDePrueba(mixed $id): bool
     {
         return is_string($id) && preg_match('/\AORDTST[A-Z0-9]{10,74}\z/', $id) === 1;

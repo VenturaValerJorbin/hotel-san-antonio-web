@@ -10,6 +10,8 @@ Route::get('/habitaciones',[HabitacionController::class,'habitaciones'])->name('
 Route::get('/habitacion',[HabitacionController::class,'habitacion'])->name('habitacion');
 Route::get('/reservar',[ReservaController::class,'reservar'])->name('reservar');
 Route::get('/comprobante',[ReservaController::class,'comprobante'])->name('comprobante');
+Route::post('/pagos/mercado-pago/webhook', [\App\Http\Controllers\PagoReservaController::class, 'notificar'])
+    ->name('pagos.mercado-pago.webhook');
 Route::get('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'estado'])
     ->whereUuid('referencia')->middleware('throttle:15,1')->name('pagos.mercado-pago.estado');
 Route::post('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'iniciar'])
