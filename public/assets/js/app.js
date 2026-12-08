@@ -474,13 +474,14 @@
         });
     }
 
+    document.querySelectorAll("[data-imprimir]").forEach((boton) => {
+        boton.addEventListener("click", () => window.print());
+    });
+
     // ---- Boton "Copiar direccion" ----
     document.querySelectorAll("[data-copiar]").forEach((boton) => {
         boton.addEventListener("click", () => {
             navigator.clipboard?.writeText(boton.dataset.copiar).then(() => {
-    document.querySelectorAll('[data-imprimir]').forEach((boton) => {
-        boton.addEventListener('click', () => window.print());
-    });
                 const texto = boton.innerHTML;
                 boton.textContent = "¡Copiado!";
                 setTimeout(() => (boton.innerHTML = texto), 1500);
