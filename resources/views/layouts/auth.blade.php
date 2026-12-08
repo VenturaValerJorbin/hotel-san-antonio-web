@@ -45,5 +45,6 @@
             <p class="text-center text-muted small mt-4 mb-0">Acceso exclusivo para personal autorizado</p>
         </div>
     </div>
+    <script src="{{ recurso('assets/js/app.js') }}" defer></script>
 </body>
 </html>

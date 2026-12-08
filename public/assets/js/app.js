@@ -3,6 +3,23 @@
 (function () {
     "use strict";
 
+    document.querySelectorAll("[data-ver-contrasena]").forEach((boton) => {
+        const campo = document.getElementById(boton.getAttribute("aria-controls"));
+        if (!campo) return;
+
+        const icono = boton.querySelector("i");
+        boton.classList.remove("d-none");
+        boton.addEventListener("click", () => {
+            const mostrar = campo.type === "password";
+            campo.type = mostrar ? "text" : "password";
+            const etiqueta = mostrar ? "Ocultar contraseña" : "Mostrar contraseña";
+            boton.setAttribute("aria-label", etiqueta);
+            boton.title = etiqueta;
+            icono.classList.toggle("bi-eye", !mostrar);
+            icono.classList.toggle("bi-eye-slash", mostrar);
+        });
+    });
+
     // ---- Mensaje flash del panel (ej. "Bienvenido, ..." al iniciar sesion, avisos de
     // CRUD): se muestra como ventana emergente (toast) en la esquina, en vez de un
     // texto fijo en la pagina. Ver partes/panel_cabecera.blade.php ----
