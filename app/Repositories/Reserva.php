@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\Habitacion;
 use Illuminate\Support\Facades\DB;
 
 class Reserva extends Dao
@@ -11,48 +12,22 @@ class Reserva extends Dao
     // lockForUpdate() bloquea la fila dentro de la transaccion: evita reservar la misma habitacion dos veces.
     public function habitacionLibre(int $tipoId, string $ingreso, string $salida, int $piso = 0): ?array
     {
-        $fila = DB::table('habitacion as h')
-            ->select('h.id', 'h.numero', 'h.piso')
-            ->where('h.tipo_id', $tipoId)
-            ->where('h.activo', 1)
-            ->where('h.estado', '<>', 'mantenimiento')
-            ->when($piso > 0, fn($q) => $q->where('h.piso', $piso))
-            ->whereNotExists(function ($q) use ($ingreso, $salida) {
-                $q->select(DB::raw(1))
-                    ->from('reserva as r')
-                    ->whereColumn('r.habitacion_id', 'h.id')
-                    ->whereIn('r.estado', ['pendiente', 'confirmada', 'checkin'])
-                    ->where('r.fecha_ingreso', '<', $salida)
-                    ->where('r.fecha_salida', '>', $ingreso);
-            })
-            ->orderBy('h.numero')
-            ->limit(1)
+        return Habitacion::query()->libresEntre($ingreso, $salida)
+            ->where('tipo_id', $tipoId)
+            ->when($piso > 0, fn ($habitaciones) => $habitaciones->where('piso', $piso))
+            ->orderBy('numero')
             ->lockForUpdate()
-            ->first();
-        return $fila ? (array) $fila : null;
+            ->first(['id', 'numero', 'piso'])?->toArray();
     }
 
     // Habitaciones del tipo libres en las fechas de una reserva, sin contar la propia reserva (para asignar en el check-in)
     public function habitacionesLibres(int $tipoId, string $ingreso, string $salida, int $excluirReservaId): array
     {
-        return DB::table('habitacion as h')
-            ->select('h.id', 'h.numero', 'h.piso')
-            ->where('h.tipo_id', $tipoId)
-            ->where('h.activo', 1)
-            ->where('h.estado', '<>', 'mantenimiento')
-            ->whereNotExists(function ($q) use ($ingreso, $salida, $excluirReservaId) {
-                $q->select(DB::raw(1))
-                    ->from('reserva as r')
-                    ->whereColumn('r.habitacion_id', 'h.id')
-                    ->where('r.id', '<>', $excluirReservaId)
-                    ->whereIn('r.estado', ['pendiente', 'confirmada', 'checkin'])
-                    ->where('r.fecha_ingreso', '<', $salida)
-                    ->where('r.fecha_salida', '>', $ingreso);
-            })
-            ->orderBy('h.numero')
-            ->get()
-            ->map(fn($r) => (array) $r)
-            ->all();
+        return Habitacion::query()->libresEntre($ingreso, $salida, $excluirReservaId, paraCheckin: true)
+            ->where('tipo_id', $tipoId)
+            ->orderBy('numero')
+            ->get(['id', 'numero', 'piso'])
+            ->toArray();
     }
 
     public function insertar(array $d): int { return \App\Models\Reserva::create($d)->id; }
@@ -110,7 +85,13 @@ class Reserva extends Dao
             ->select('habitacion_id', 'fecha_ingreso', 'fecha_salida', 'estado')
             ->whereIn('estado', ['pendiente', 'confirmada', 'checkin'])
             ->where('fecha_ingreso', '<=', $hasta)
-            ->where('fecha_salida', '>', $desde)
+            ->where(function ($reservas) use ($desde, $hasta): void {
+                $reservas->where('fecha_salida', '>', $desde);
+                $hoy = today()->toDateString();
+                if ($desde <= $hoy && $hoy <= $hasta) {
+                    $reservas->orWhere('estado', 'checkin');
+                }
+            })
             ->get()
             ->map(fn($r) => (array) $r)
             ->all();

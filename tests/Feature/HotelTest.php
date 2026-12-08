@@ -127,6 +127,64 @@ class HotelTest extends TestCase
         $next=$service->reservar($this->datos(['tipo_id'=>$tipo->id,'fecha_ingreso'=>date('Y-m-d',strtotime('+2 days')),'fecha_salida'=>date('Y-m-d',strtotime('+3 days'))]));
         $this->assertNotEmpty($next['codigo']);
     }
+    public function test_room_in_cleaning_blocks_today_but_preserves_future_availability(): void
+    {
+        $room = Habitacion::where('numero', '201')->firstOrFail();
+        $service = app(ReservaService::class);
+        $catalogue = app(\App\Repositories\TipoHabitacion::class);
+        $room->update(['estado' => 'limpieza']);
+        $libresHoy = $catalogue->disponibles(today()->toDateString(), today()->addDay()->toDateString());
+        $this->assertArrayNotHasKey($room->tipo_id, $libresHoy);
+        $this->post('/reservas', $this->datos(['tipo_id' => $room->tipo_id]))
+            ->assertSessionHas('flash.ok', false);
+        $room->update(['estado' => 'disponible']);
+
+        $booking = $service->reservar($this->datos(['tipo_id' => $room->tipo_id]));
+        $reservation = Reserva::where('codigo', $booking['codigo'])->firstOrFail();
+        $room->update(['estado' => 'limpieza']);
+
+        $this->actingAs($this->personal());
+        $this->post('/admin/checkin', ['id' => $reservation->id, 'habitacion_id' => $room->id])
+            ->assertSessionHas('flash.ok', false);
+        $this->assertSame('confirmada', $reservation->fresh()->estado);
+
+        $hab = collect($service->tablero(today()->toDateString(), 7)['filas'])->firstWhere('numero', '201');
+        $this->assertSame('limpieza', $hab['celdas'][0]);
+        $this->assertEquals(1, $catalogue->disponibles(
+            today()->addDays(2)->toDateString(), today()->addDays(3)->toDateString()
+        )[$room->tipo_id]);
+
+        $room->update(['estado' => 'disponible']);
+        $this->post('/admin/checkin', ['id' => $reservation->id, 'habitacion_id' => $room->id])
+            ->assertRedirect('/admin/reservas');
+        $this->assertSame('checkin', $reservation->fresh()->estado);
+    }
+
+    public function test_open_checkin_blocks_the_next_arrival_past_checkout_date(): void
+    {
+        $room = Habitacion::where('numero', '201')->firstOrFail();
+        $service = app(ReservaService::class);
+        $first = $service->reservar($this->datos([
+            'tipo_id' => $room->tipo_id,
+            'fecha_ingreso' => today()->subDay()->toDateString(),
+            'fecha_salida' => today()->toDateString(),
+        ]));
+        $occupant = Reserva::where('codigo', $first['codigo'])->firstOrFail();
+        $next = $service->reservar($this->datos(['tipo_id' => $room->tipo_id, 'numero_documento' => '87654321']));
+        $arrival = Reserva::where('codigo', $next['codigo'])->firstOrFail();
+        $service->registrarCheckin($occupant->id, $room->id, '');
+        $room->update(['estado' => 'disponible']);
+
+        $this->assertSame([], $service->detalleCheckin($arrival->id)['libres']);
+        $hab = collect($service->tablero(today()->toDateString(), 7)['filas'])->firstWhere('numero', '201');
+        $this->assertSame('ocupada', $hab['celdas'][0]);
+        $this->actingAs($this->personal());
+        $this->post('/admin/checkin', ['id' => $arrival->id, 'habitacion_id' => $room->id])
+            ->assertSessionHas('flash.ok', false);
+        $this->assertSame('confirmada', $arrival->fresh()->estado);
+        $this->assertSame(1, Reserva::where('habitacion_id', $room->id)->where('estado', 'checkin')->count());
+    }
+
     public function test_inventory_prices_availability_and_booked_room_type(): void
     {
         $pisos = Habitacion::where('activo', 1)

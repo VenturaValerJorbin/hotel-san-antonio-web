@@ -19,18 +19,10 @@ class TipoHabitacion extends Dao
     // Habitaciones libres por tipo en un rango de fechas: [tipo_id => cantidad]
     public function disponibles(string $ingreso, string $salida): array
     {
-        $stmt = $this->conn->prepare(
-            "SELECT h.tipo_id, COUNT(*) AS libres FROM habitacion h
-             WHERE h.activo = 1 AND h.estado <> 'mantenimiento'
-               AND NOT EXISTS (
-                   SELECT 1 FROM reserva r
-                   WHERE r.habitacion_id = h.id
-                     AND r.estado IN ('pendiente','confirmada','checkin')
-                     AND r.fecha_ingreso < :salida AND r.fecha_salida > :ingreso)
-             GROUP BY h.tipo_id"
-        );
-        $this->enlazar($stmt, [":ingreso" => $ingreso, ":salida" => $salida]);
-        $stmt->execute();
-        return $stmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+        return \App\Models\Habitacion::query()->libresEntre($ingreso, $salida)
+            ->selectRaw('tipo_id, COUNT(*) AS libres')
+            ->groupBy('tipo_id')
+            ->pluck('libres', 'tipo_id')
+            ->all();
     }
 }

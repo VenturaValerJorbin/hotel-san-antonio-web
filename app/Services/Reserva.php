@@ -107,21 +107,31 @@ class Reserva
         $fechas = array_map(fn($i) => date("Y-m-d", strtotime("$desde +$i day")), range(0, $dias - 1));
         $reservas = $this->reservaRepo->enRango($fechas[0], end($fechas));
 
+        $hoy = today()->toDateString();
+        $reservasPorHabitacion = collect($reservas)->groupBy('habitacion_id');
         $filas = [];
         foreach ($this->habitacionRepo->listar() as $hab) {
-            $celdas = array_map(function ($dia) use ($hab, $reservas) {
+            if (!$hab["activo"]) {
+                continue;
+            }
+            $reservasHabitacion = $reservasPorHabitacion->get($hab["id"], collect());
+            $ocupadaHoy = $hab["estado"] === "ocupada" || $reservasHabitacion->contains('estado', 'checkin');
+            $celdas = array_map(function ($dia) use ($hab, $reservasHabitacion, $ocupadaHoy, $hoy) {
                 if ($hab["estado"] === "mantenimiento") {
                     return "mantenimiento";
                 }
-                foreach ($reservas as $r) {
-                    if ($r["habitacion_id"] == $hab["id"] && $r["fecha_ingreso"] <= $dia && $dia < $r["fecha_salida"]) {
+                if ($dia === $hoy && $ocupadaHoy) {
+                    return "ocupada";
+                }
+                if ($dia === $hoy && $hab["estado"] === "limpieza") {
+                    return "limpieza";
+                }
+                foreach ($reservasHabitacion as $r) {
+                    if ($r["fecha_ingreso"] <= $dia && $dia < $r["fecha_salida"]) {
                         return $r["estado"] === "checkin" ? "ocupada" : "reservada";
                     }
                 }
-                // Sin reserva activa ese dia: si la habitacion sigue marcada "en limpieza"
-                // (recien liberada por un check-out), se muestra asi en vez de "disponible",
-                // para que recepcion no la ofrezca antes de que el personal confirme que ya se acondiciono.
-                return $hab["estado"] === "limpieza" ? "limpieza" : "disponible";
+                return "disponible";
             }, $fechas);
             $filas[] = ["numero" => $hab["numero"], "tipo" => $hab["tipo"], "celdas" => $celdas];
         }
