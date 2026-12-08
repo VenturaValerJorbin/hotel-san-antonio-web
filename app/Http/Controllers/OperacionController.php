@@ -24,6 +24,10 @@ class OperacionController extends Controller
         $datos['correo'] = $datos['correo'] ?? null;
         try {
             $reserva = $service->reservar($datos);
+            if ($reserva['mp_referencia']) {
+                return redirect()->route('pagos.mercado-pago.estado', $reserva['mp_referencia']);
+            }
+
             return redirect()->route('comprobante',['codigo'=>$reserva['codigo'],'numero_documento'=>$datos['numero_documento']])
                 ->with('flash',['ok'=>true,'mensaje'=>'Reserva confirmada. Aquí tienes tu comprobante.']);
         } catch (\DomainException $e) {

@@ -32,7 +32,8 @@ class ReservaRequest extends FormRequest
             'telefono'=>['required','string','regex:/^\+?\d{7,15}$/'],
             'correo'=>'nullable|string|email|max:100',
             'modalidad_pago'=>'required|in:completo,fraccionado',
-            'metodo_pago'=>'required|in:tarjeta,yape,transferencia',
+            'metodo_pago'=>\App\Services\MercadoPago::habilitado()
+                ? 'nullable|in:tarjeta' : 'required|in:tarjeta,yape,transferencia',
             'beneficios'=>'sometimes|array|max:30',
             'beneficios.*'=>'integer|distinct|exists:recompensa,id',
             'acepta'=>'accepted',

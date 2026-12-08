@@ -135,6 +135,10 @@
                         </div>
                     </div>
 
+                    @if (\App\Services\MercadoPago::habilitado())
+                        <input type="radio" name="metodo_pago" value="tarjeta" checked hidden>
+                        <p class="sa-caja-crema mb-2">El pago se completa en Mercado Pago con una tarjeta de prueba.</p>
+                    @else
                     <div class="row g-2 mb-1">
                         @foreach (["yape" => ["Yape", "bi-phone"], "tarjeta" => ["Tarjeta Visa", "bi-credit-card-2-front"], "transferencia" => ["Transferencia", "bi-bank"]] as $clave => [$texto, $icono])
                             <div class="col-12 col-md-4">
@@ -145,6 +149,7 @@
                             </div>
                         @endforeach
                     </div>
+                    @endif
                     <x-error-campo campo="metodo_pago" />
 
                     <div class="form-check mt-4">

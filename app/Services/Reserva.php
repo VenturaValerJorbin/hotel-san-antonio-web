@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Str;
 use App\Repositories\Habitacion as HabitacionDAO;
 use App\Repositories\Huesped as HuespedDAO;
 use App\Repositories\MovimientoPuntos as MovimientoPuntosDAO;
@@ -133,6 +134,11 @@ class Reserva
     // Reserva completa: huesped + reserva + pago. Si algo falla, no se guarda nada (ACID).
     public function reservar(array $d): array
     {
+        $mercadoPago = MercadoPago::habilitado();
+        if ($mercadoPago && !app(MercadoPago::class)->disponible()) {
+            throw new \DomainException('El pago de prueba no está disponible en este momento.');
+        }
+
         $this->liberarNoShow();
         $conn = $this->connection;
         try {
@@ -184,6 +190,11 @@ class Reserva
             $totalConDescuento = round($total - $descuento, 2);
             $adelanto = $fraccionado ? $this->adelantoFraccionado($conn, $huespedId, $totalConDescuento) : $totalConDescuento;
 
+            if ($adelanto <= 0) {
+                throw new \DomainException('El importe del pago debe ser mayor que cero.');
+            }
+
+            $referencia = $mercadoPago ? (string) Str::uuid() : null;
             $reservaDao = $this->reservaRepo;
             $codigo = "SA" . strtoupper(bin2hex(random_bytes(4)));
             $reservaId = $reservaDao->insertar([
@@ -199,24 +210,29 @@ class Reserva
                 "monto_descuento" => $descuento,
                 "monto_adelanto" => $adelanto,
                 "modalidad_pago" => $d["modalidad_pago"],
-                "estado" => "confirmada",
+                "estado" => $mercadoPago ? "pendiente" : "confirmada",
             ]);
 
-            // Pago online (simulado hasta integrar la pasarela real en la Unidad III)
-            $this->pagoRepo->insertar([
+            $pago = [
                 "reserva_id" => $reservaId,
                 "tipo" => $fraccionado ? "adelanto" : "total",
                 "monto" => $adelanto,
-                "metodo" => $d["metodo_pago"],
-                "estado" => "aprobado",
-                "pasarela" => "simulada",
-                "codigo_transaccion" => "SIM-" . strtoupper(bin2hex(random_bytes(4))),
-                "fecha_pago" => date("Y-m-d H:i:s"),
-            ]);
+                "metodo" => $mercadoPago ? "tarjeta" : $d["metodo_pago"],
+                "estado" => $mercadoPago ? "pendiente" : "aprobado",
+                "pasarela" => $mercadoPago ? PagoReserva::PASARELA : "simulada",
+                "codigo_transaccion" => $mercadoPago ? null : "SIM-" . strtoupper(bin2hex(random_bytes(4))),
+                "fecha_pago" => $mercadoPago ? null : now(),
+            ];
+            if ($mercadoPago) {
+                $pago["mp_referencia"] = $referencia;
+            }
+            $this->pagoRepo->insertar($pago);
 
             $conn->commit();
+            $pagado = $mercadoPago ? 0 : $adelanto;
             return [
-                "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $adelanto, "saldo" => round($totalConDescuento - $adelanto, 2),
+                "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $pagado, "saldo" => round($totalConDescuento - $pagado, 2),
+                "mp_referencia" => $referencia,
                 "habitacion" => $habitacion["numero"], "piso" => (int) $habitacion["piso"],
             ];
         } catch (\Throwable $e) {
