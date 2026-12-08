@@ -40,6 +40,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
 
     Route::middleware(['rol:superadministrador,administrador', 'can:usuarios.gestionar'])->group(function () {
         Route::resource('usuarios', \App\Http\Controllers\UsuarioController::class)->except(['show', 'destroy']);
+        // La API de usuarios comparte la sesión y los permisos del panel administrativo.
         Route::get('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'index'])->name('api.usuarios.index');
         Route::get('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'show'])->name('api.usuarios.show');
         Route::post('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'store'])->name('api.usuarios.store');
