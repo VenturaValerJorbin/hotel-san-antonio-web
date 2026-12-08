@@ -9,6 +9,12 @@ class MercadoPago
 {
     private const API = 'https://api.mercadopago.com/v1/orders';
 
+    public const CHECKOUT_ORIGINS = [
+        'https://www.mercadopago.com.pe',
+        'https://www.mercadopago.com',
+        'https://sandbox.mercadopago.com',
+    ];
+
     public static function habilitado(): bool
     {
         return (bool) config('services.mercado_pago.pruebas');
@@ -99,7 +105,7 @@ class MercadoPago
         $partes = parse_url($url);
 
         return ($partes['scheme'] ?? '') === 'https'
-            && in_array(strtolower($partes['host'] ?? ''), ['www.mercadopago.com.pe', 'www.mercadopago.com', 'sandbox.mercadopago.com'], true)
+            && in_array('https://'.strtolower($partes['host'] ?? ''), self::CHECKOUT_ORIGINS, true)
             && !isset($partes['user']) && !isset($partes['pass'])
             && !isset($partes['port']);
     }

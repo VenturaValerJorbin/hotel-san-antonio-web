@@ -11,6 +11,7 @@ class SecurityHeadersTest extends TestCase
             $csp=$response->headers->get('Content-Security-Policy');
             $this->assertStringContainsString("script-src 'self';", $csp);
             $this->assertStringContainsString("frame-ancestors 'none'", $csp);
+            $this->assertStringContainsString("form-action 'self';", $csp);
             $this->assertStringContainsString('frame-src https://www.google.com', $csp);
             $response->assertHeaderMissing('Strict-Transport-Security');
         }

@@ -75,6 +75,12 @@ class PagoReservaTest extends TestCase
         $this->assertSame('pendiente', $pago->reserva->estado);
         $this->assertNull($pago->fecha_pago);
 
+        $pagina = $this->get($ruta)->assertOk()->assertSee('Continuar a Mercado Pago');
+        $this->assertStringContainsString(
+            "form-action 'self' https://www.mercadopago.com.pe https://www.mercadopago.com https://sandbox.mercadopago.com;",
+            $pagina->headers->get('Content-Security-Policy')
+        );
+
         Http::fake([
             self::API => Http::response($this->orden($pago), 201),
             self::API.'/'.self::ORDEN => Http::response($this->orden($pago, [
