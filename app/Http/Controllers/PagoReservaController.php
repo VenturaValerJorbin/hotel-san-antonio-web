@@ -71,7 +71,7 @@ class PagoReservaController extends Controller
             report($error);
 
             return redirect()->route('pagos.mercado-pago.estado', $referencia)
-                ->with('error_pago', 'No pudimos abrir el pago de prueba. Intenta de nuevo desde esta página.');
+                ->with('error_pago', 'No pudimos abrir Mercado Pago. Intenta de nuevo desde esta página.');
         }
 
         return $checkout

@@ -157,7 +157,7 @@ class Reserva
     {
         $mercadoPago = MercadoPago::habilitado();
         if ($mercadoPago && !app(MercadoPago::class)->disponible()) {
-            throw new \DomainException('El pago de prueba no está disponible en este momento.');
+            throw new \DomainException('El pago en línea no está disponible en este momento.');
         }
 
         $this->liberarNoShow();

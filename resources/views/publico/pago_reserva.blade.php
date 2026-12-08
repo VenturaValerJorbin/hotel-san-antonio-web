@@ -5,7 +5,7 @@
 <main class="container py-4">
     <section class="sa-card sa-card-cuerpo mx-auto" style="max-width: 34rem">
         <h2 class="h4">Reserva {{ $pago->reserva->codigo }}</h2>
-        <p class="text-muted mb-3">Mercado Pago · entorno de pruebas</p>
+        <p class="text-muted mb-3">Mercado Pago</p>
         <p>{{ $pago->tipo === 'adelanto' ? 'Adelanto de la reserva' : 'Pago completo' }} · <strong>{{ soles($pago->monto) }}</strong></p>
 
         @if (session('error_pago'))

@@ -2,7 +2,7 @@
 @section('contenido')
 <x-hero
     titulo="Comprobante de reserva"
-    descripcion="Guarda o imprime este comprobante: es tu prueba de que reservaste con nosotros."
+    descripcion="Consulta, guarda o imprime la confirmación de tu reserva."
     :migas='[["Inicio", ""], ["Comprobante", null]]' />
 
 <main class="container py-4 py-lg-5">
@@ -69,7 +69,7 @@
             </dl>
             @foreach ($reserva["pagos"] as $p)
                 <p class="small text-muted mb-1">
-                    <i class="bi bi-receipt"></i> {{ soles($p["monto"]) }} por {{ $p['pasarela'] === 'mercadopago_prueba' ? 'Mercado Pago (prueba)' : ($metodos[$p["metodo"]] ?? $p["metodo"]) }}
+                    <i class="bi bi-receipt"></i> {{ soles($p["monto"]) }} por {{ $p['pasarela'] === 'mercadopago_prueba' ? 'Mercado Pago' : ($metodos[$p["metodo"]] ?? $p["metodo"]) }}
                     @if ($p["monto_reembolsado"] > 0) · Reembolso de {{ soles($p["monto_reembolsado"]) }} @endif
                     @if (!in_array($p['estado'], ['aprobado', 'reembolsado'], true)) · {{ ucfirst($p['estado']) }} @endif
                     @if ($p["fecha_pago"]) · {{ fechaLarga($p["fecha_pago"]) }}@endif

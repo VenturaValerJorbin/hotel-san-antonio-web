@@ -75,7 +75,10 @@ class PagoReservaTest extends TestCase
         $this->assertSame('pendiente', $pago->reserva->estado);
         $this->assertNull($pago->fecha_pago);
 
-        $pagina = $this->get($ruta)->assertOk()->assertSee('Continuar a Mercado Pago');
+        $this->get('/reservar')->assertOk()->assertSee('Completa tu pago en Mercado Pago.')
+            ->assertDontSee('tarjeta de prueba');
+        $pagina = $this->get($ruta)->assertOk()->assertSee('Continuar a Mercado Pago')
+            ->assertDontSee('entorno de pruebas');
         $this->assertStringContainsString(
             "form-action 'self' https://www.mercadopago.com.pe https://www.mercadopago.com https://sandbox.mercadopago.com;",
             $pagina->headers->get('Content-Security-Policy')
@@ -100,7 +103,8 @@ class PagoReservaTest extends TestCase
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado')->assertDontSee('70000001');
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado');
         $this->post($ruta.'/comprobante')->assertRedirect('/comprobante/ver');
-        $this->get('/comprobante/ver')->assertOk()->assertSee($pago->reserva->codigo);
+        $this->get('/comprobante/ver')->assertOk()->assertSee($pago->reserva->codigo)
+            ->assertSee('Mercado Pago')->assertDontSee('Mercado Pago (prueba)');
         Http::assertSentCount(3);
         $this->assertSame('confirmada', $pago->reserva->fresh()->estado);
         $this->assertSame('aprobado', $pago->fresh()->estado);
@@ -184,7 +188,10 @@ class PagoReservaTest extends TestCase
                 ->push($this->orden($pago), 201),
         ]);
 
-        $this->post($ruta)->assertRedirect()->assertSessionHas('error_pago');
+        $this->post($ruta)->assertRedirect()->assertSessionHas(
+            'error_pago',
+            'No pudimos abrir Mercado Pago. Intenta de nuevo desde esta página.'
+        );
         $this->assertSame('pendiente', $pago->fresh()->estado);
         $this->post($ruta)->assertRedirect(self::CHECKOUT);
         $this->assertSame(self::ORDEN, $pago->fresh()->mp_orden);
