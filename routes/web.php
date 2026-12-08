@@ -33,7 +33,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
     Route::get('/api/perfil/{usuario}', [\App\Http\Controllers\Api\PerfilController::class, 'show'])->name('api.perfil.show');
     Route::get('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'show'])->name('perfil');
     Route::patch('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'updateNombre'])->name('perfil.nombre.update');
-    Route::patch('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'updateNombre'])->name('perfil.nombre.update');
     Route::get('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'foto'])->name('perfil.foto');
     Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])->name('perfil.foto.update');
     Route::get('/reservas', [ReservaController::class, 'reservas'])->middleware('can:reservas.ver')->name('reservas');
