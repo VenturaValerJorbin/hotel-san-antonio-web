@@ -25,6 +25,7 @@ class Reserva extends Dao
     {
         return Habitacion::query()->libresEntre($ingreso, $salida, $excluirReservaId, paraCheckin: true)
             ->where('tipo_id', $tipoId)
+            ->whereHas('tipo', fn ($tipo) => $tipo->where('activo', 1))
             ->orderBy('numero')
             ->get(['id', 'numero', 'piso'])
             ->toArray();
@@ -115,7 +116,7 @@ class Reserva extends Dao
             ->select(
                 'v.*',
                 'hu.nombre_completo', 'hu.tipo_documento', 'hu.numero_documento', 'hu.telefono', 'hu.correo',
-                'hab.numero as habitacion', 'hab.tipo_id', 'pp.nombre as plan_pension'
+                'hab.numero as habitacion', 'r.tipo_habitacion_id as tipo_id', 'pp.nombre as plan_pension'
             )
             ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
             ->where('v.id', $id)

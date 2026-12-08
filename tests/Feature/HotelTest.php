@@ -230,9 +230,11 @@ class HotelTest extends TestCase
         $this->assertSame('Ejecutiva', $confirmada->tipo_habitacion_nombre);
         $confirmada->habitacion->update(['tipo_id' => TipoHabitacion::where('nombre', 'Matrimonial')->firstOrFail()->id]);
 
-        $detalle = app(\App\Repositories\Reserva::class)->detalle($confirmada->id);
+        $detalle = app(ReservaService::class)->detalleCheckin($confirmada->id);
         $this->assertSame('Ejecutiva', $detalle['tipo']);
+        $this->assertEquals($tipo->id, $detalle['tipo_id']);
         $this->assertEquals(140, $detalle['precio_noche']);
+        $this->assertSame(['104'], array_column($detalle['libres'], 'numero'));
     }
 
     public function test_contact_and_room_crud(): void

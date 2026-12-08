@@ -94,7 +94,7 @@ class Reserva
         if (!$reserva) {
             return null;
         }
-        $reserva["libres"] = $dao->habitacionesLibres(
+        $reserva["libres"] = $reserva["tipo_id"] === null ? [] : $dao->habitacionesLibres(
             (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
         );
         return $reserva;
@@ -212,6 +212,7 @@ class Reserva
                 "codigo" => $codigo,
                 "huesped_id" => $huespedId,
                 "habitacion_id" => $habitacion["id"],
+                "tipo_habitacion_id" => $tipo["id"],
                 "tipo_habitacion_nombre" => $nombreTipo,
                 "fecha_ingreso" => $d["fecha_ingreso"],
                 "fecha_salida" => $d["fecha_salida"],
@@ -275,6 +276,9 @@ class Reserva
                 );
             }
 
+            if ($reserva["tipo_id"] === null) {
+                throw new \DomainException("No se pudo identificar la categoría contratada. Revisa la reserva antes del check-in.");
+            }
             $libres = $reservaDao->habitacionesLibres(
                 (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
             );

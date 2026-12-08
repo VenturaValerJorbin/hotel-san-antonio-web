@@ -20,6 +20,10 @@
     </div>
 </section>
 
+@if ($puedeIngresar && !$r["libres"])
+    <p class="alert alert-warning">No hay habitaciones disponibles de la categoría contratada.</p>
+@endif
+
 <form action="{{ route('admin.checkin.store') }}" method="post" novalidate>
     @csrf
     <input type="hidden" name="id" value="{{ (int) $r["id"] }}">
