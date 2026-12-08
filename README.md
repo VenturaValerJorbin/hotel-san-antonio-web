@@ -72,7 +72,7 @@ Se conservan estas copias locales:
 
 MySQL no arrancaba por un índice dañado en esa tabla interna. La reparación se probó sobre una copia, recuperó cuatro cuentas con permisos JSON válidos y se aplicó solo a sus archivos `.MAI` y `.MAD`. No se sustituyeron las tablas del hotel ni las cuentas por valores de fábrica.
 
-No importar `sql/daw2_hotel_san_antonio.sql` sobre una base existente: es el instalador histórico y contiene `DROP DATABASE`. Para adoptar una instalación existente, realizar primero un respaldo y usar `php artisan migrate`. La reversión automática de la migración está bloqueada para no eliminar datos anteriores a Laravel. Tampoco debe usarse `migrate:fresh` en la base real.
+El instalador histórico `sql/daw2_hotel_san_antonio.sql` contiene `DROP DATABASE` y se reserva para una base desechable. Para adoptar una instalación existente, realiza primero un respaldo y usa `php artisan migrate`. Si necesitas verificar que la adopción conserve las filas de la base original, coloca el respaldo en `storage/backups/hotel-datos-antes-laravel.sql` y ejecuta `php tools/adopt-database.php`. La herramienta solo registra la migración de adopción y deja las actualizaciones del sistema para `php artisan migrate`. La reversión automática de la migración está bloqueada para no eliminar datos anteriores a Laravel. Tampoco debe usarse `migrate:fresh` en la base real.
 
 ## Instalación en otro equipo
 
