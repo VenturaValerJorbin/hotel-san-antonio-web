@@ -178,6 +178,20 @@ class UsuariosPermisosTest extends TestCase
         $this->put('/admin/usuarios/'.$recepcion->id, $this->datos())->assertStatus(419);
         $this->put('/admin/permisos/'.$recepcion->rol_id, ['permisos' => []])->assertStatus(419);
     }
+    public function test_panel_header_shows_the_current_accounts_role_and_name(): void
+    {
+        foreach (['administrador' => 'Administrador', 'recepcionista' => 'Recepcionista',
+            'superadministrador' => 'Superadministrador'] as $rol => $etiqueta) {
+            $usuario = $this->personal($rol);
+            $usuario->update(['nombres' => 'Cuenta de prueba '.$etiqueta]);
+
+            $this->actingAs($usuario)->get('/admin/reservas')->assertOk()->assertSeeInOrder([
+                '<span class="panel-cuenta-rol">'.$etiqueta.'</span>',
+                '<strong class="panel-cuenta-nombre">'.$usuario->nombres.'</strong>',
+            ], false);
+        }
+    }
+
     public function test_staff_without_permissions_gets_a_useful_landing_page(): void
     {
         $user=$this->personal('recepcionista');

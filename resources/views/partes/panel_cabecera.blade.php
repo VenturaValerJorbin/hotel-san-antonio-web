@@ -23,7 +23,7 @@
     <div class="panel">
         <aside class="panel-lado offcanvas-lg offcanvas-start" tabindex="-1" id="menuPanel">
             <div class="offcanvas-header d-lg-none">
-                <span class="panel-lema">Recepción</span>
+                <span class="panel-lema">Panel del personal</span>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#menuPanel" aria-label="Cerrar"></button>
             </div>
             <div class="offcanvas-body flex-column p-3">
@@ -61,8 +61,27 @@
         </aside>
 
         <main class="panel-contenido">
+            @php
+                $cuentaPanel = auth()->user();
+                $rolPanel = \Illuminate\Support\Str::headline($cuentaPanel->rol->nombre);
+            @endphp
+            <header class="panel-encabezado">
+                <a class="panel-cuenta" href="{{ route('admin.perfil') }}"
+                   @if (request()->routeIs('admin.perfil')) aria-current="page" @endif>
+                    <span class="panel-cuenta-inicial" aria-hidden="true">
+                        {{ mb_strtoupper(mb_substr(trim($cuentaPanel->nombres), 0, 1)) }}
+                    </span>
+                    <span class="panel-cuenta-datos">
+                        <span class="visually-hidden">Ver mi perfil. </span>
+                        <span class="panel-cuenta-rol">{{ $rolPanel }}</span>
+                        <strong class="panel-cuenta-nombre">{{ $cuentaPanel->nombres }}</strong>
+                    </span>
+                    <i class="bi bi-chevron-right panel-cuenta-flecha" aria-hidden="true"></i>
+                </a>
+            </header>
+
             @if ($flash)
-                <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080">
+                <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
                     <div id="toastFlash" class="toast align-items-center text-bg-{{ $flash["ok"] ? "success" : "danger" }} border-0" role="alert" aria-live="assertive" aria-atomic="true">
                         <div class="d-flex">
                             <div class="toast-body">{{ $flash["mensaje"] }}</div>
