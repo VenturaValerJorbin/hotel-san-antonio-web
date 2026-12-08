@@ -4,7 +4,7 @@ Aplicación migrada a **Laravel 12**, compatible con el PHP 8.2 de XAMPP. Conser
 
 ## Abrir en este equipo
 
-1. Mantener MySQL de XAMPP encendido. En este equipo utiliza el **puerto 45327**, ya configurado en `.env`.
+1. Mantener MySQL de XAMPP encendido. La aplicación usa el puerto configurado en `DB_PORT` dentro de `.env`. El servidor aislado de pruebas utiliza el puerto **3308**.
 2. Ejecutar `iniciar.cmd` desde esta carpeta, o ejecutar:
 
    ```powershell
