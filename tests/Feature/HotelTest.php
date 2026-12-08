@@ -279,6 +279,23 @@ class HotelTest extends TestCase
         $this->post('/admin/habitaciones/eliminar',['id'=>$room->id])->assertRedirect('/admin/habitaciones');
         $this->assertNull($room->fresh());
     }
+    public function test_superadmin_can_create_and_edit_rooms_with_the_same_permission_as_the_panel(): void
+    {
+        $this->actingAs($this->personal('superadministrador'));
+        $this->get('/admin/habitaciones')->assertOk();
+        $datos = [
+            'numero' => 'T997', 'piso' => 1, 'tipo_id' => $this->tipoEjecutiva(),
+            'estado' => 'disponible', 'descripcion' => 'Habitación de prueba',
+        ];
+
+        $this->post('/admin/habitaciones', $datos)->assertSessionHas('flash.ok', true);
+        $habitacion = Habitacion::where('numero', 'T997')->sole();
+        $this->post('/admin/habitaciones', array_replace($datos, [
+            'id' => $habitacion->id, 'estado' => 'limpieza',
+        ]))->assertSessionHas('flash.ok', true);
+        $this->assertSame('limpieza', $habitacion->fresh()->estado);
+    }
+
     public function test_csrf_protects_public_forms(): void
     {
         $this->app['env']='local'; // Laravel omite CSRF por defecto durante las pruebas.
