@@ -64,12 +64,6 @@
                                 min="{{ date("Y-m-d", strtotime("+1 day")) }}" value="{{ $salida }}" required>
                             <x-error-campo campo="fecha_salida" />
                         </div>
-                        <div class="col-12">
-                            <label class="form-label requerido" for="nombre_completo">Nombre completo</label>
-                            <input class="form-control @error('nombre_completo') is-invalid @enderror" id="nombre_completo" name="nombre_completo" maxlength="160"
-                                placeholder="Ej. Juan Pérez García" value="{{ old("nombre_completo") }}" autocomplete="name" required>
-                            <x-error-campo campo="nombre_completo" />
-                        </div>
                         <div class="col-12 col-sm-4">
                             <label class="form-label requerido" for="tipo_documento">Tipo de documento</label>
                             <select class="form-select @error('tipo_documento') is-invalid @enderror" id="tipo_documento" name="tipo_documento" required>
@@ -83,6 +77,17 @@
                             <input class="form-control @error('numero_documento') is-invalid @enderror" id="numero_documento" name="numero_documento" maxlength="12"
                                 placeholder="Ej. 12345678" value="{{ old("numero_documento") }}" inputmode="text" required>
                             <x-error-campo campo="numero_documento" />
+                            @env('local')
+                                <p class="form-text mb-0" data-dni-demo="00000001" data-nombre-demo="Ana Pérez Demo">
+                                    Para la demostración, usa el DNI ficticio 00000001.
+                                </p>
+                            @endenv
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label requerido" for="nombre_completo">Nombre completo</label>
+                            <input class="form-control @error('nombre_completo') is-invalid @enderror" id="nombre_completo" name="nombre_completo" maxlength="160"
+                                placeholder="Ej. Juan Pérez García" value="{{ old("nombre_completo") }}" autocomplete="name" required>
+                            <x-error-campo campo="nombre_completo" />
                         </div>
                         <div class="col-12 col-sm-6">
                             <label class="form-label requerido" for="telefono">Celular / WhatsApp</label>

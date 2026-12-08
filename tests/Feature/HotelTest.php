@@ -44,6 +44,20 @@ class HotelTest extends TestCase
         $this->get('/views/publico/habitacion.php?id=1')->assertRedirect('/habitacion?id=1');
         $this->get('/habitacion?id=99999')->assertNotFound();
     }
+    public function test_booking_requests_the_document_first_and_only_exposes_demo_data_locally(): void
+    {
+        $this->get('/reservar')
+            ->assertOk()
+            ->assertSeeInOrder(['id="tipo_documento"', 'id="numero_documento"', 'id="nombre_completo"'], false)
+            ->assertDontSee('data-dni-demo', false);
+
+        $this->app->instance('env', 'local');
+        $this->get('/reservar')
+            ->assertOk()
+            ->assertSee('data-dni-demo="00000001"', false)
+            ->assertSee('Ana Pérez Demo');
+    }
+
     public function test_all_admin_pages_require_login_and_roles(): void
     {
         foreach (['/admin/reservas','/admin/habitaciones','/admin/mensajes','/admin/disponibilidad','/admin/checkin?id=1'] as $url) {

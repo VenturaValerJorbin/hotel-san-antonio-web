@@ -230,14 +230,14 @@
                 const noches = (new Date(d.fecha_salida) - new Date(d.fecha_ingreso)) / 86400000;
                 return noches > 30 ? "La estadía máxima es de 30 noches." : null;
             },
-            nombre_completo: (d) => (/^[\p{L}][\p{L} '.-]{3,158}$/u.test(d.nombre_completo) && d.nombre_completo.includes(" "))
-                ? null : "Escribe tu nombre y apellido (solo letras).",
             tipo_documento: (d) => ["DNI", "PASAPORTE"].includes(d.tipo_documento) ? null : "Elige un tipo de documento.",
             numero_documento: (d) => {
                 if (d.tipo_documento === "DNI") return /^(?!(\d)\1{7}$)\d{8}$/.test(d.numero_documento) ? null : "Ingresa un DNI real de 8 dígitos.";
                 if (d.tipo_documento === "PASAPORTE") return /^(?=.*[A-Z])[A-Z0-9]{6,12}$/.test(d.numero_documento) ? null : "El pasaporte debe tener de 6 a 12 letras o números, con al menos una letra.";
                 return null; // el error de tipo_documento ya avisa
             },
+            nombre_completo: (d) => (/^[\p{L}][\p{L} '.-]{3,158}$/u.test(d.nombre_completo) && d.nombre_completo.includes(" "))
+                ? null : "Escribe tu nombre y apellido (solo letras).",
             telefono: (d) => /^\+?\d{7,15}$/.test(d.telefono) ? null : "Celular no válido (solo números, 7 a 15 dígitos).",
             correo: (d) => (!d.correo || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) ? null : "Ingresa un correo válido, o deja el campo vacío.",
             modalidad_pago: (d) => d.modalidad_pago ? null : "Elige cómo pagar.",
@@ -266,6 +266,31 @@
         };
         actualizarDocumento();
         $("tipo_documento").addEventListener("change", () => { actualizarDocumento(); validarCampo("numero_documento"); });
+
+        const datosDemo = form.querySelector("[data-dni-demo]");
+        if (datosDemo) {
+            const documento = $("numero_documento");
+            const tipoDocumento = $("tipo_documento");
+            const nombre = $("nombre_completo");
+            let autocompletado = false;
+
+            const actualizarNombreDemo = () => {
+                const coincide = tipoDocumento.value === "DNI" && documento.value.trim() === datosDemo.dataset.dniDemo;
+                if (coincide && !nombre.value.trim()) {
+                    nombre.value = datosDemo.dataset.nombreDemo;
+                    autocompletado = true;
+                    validarCampo("nombre_completo");
+                } else if (!coincide && autocompletado) {
+                    nombre.value = "";
+                    autocompletado = false;
+                }
+            };
+
+            nombre.addEventListener("input", () => { autocompletado = false; });
+            tipoDocumento.addEventListener("change", actualizarNombreDemo);
+            documento.addEventListener("input", actualizarNombreDemo);
+            actualizarNombreDemo();
+        }
 
         // Revalida un campo apenas el huesped lo corrige, sin esperar a reenviar el formulario
         ["tipo_id", "fecha_ingreso", "fecha_salida", "nombre_completo", "numero_documento", "telefono", "correo"].forEach((campo) => {

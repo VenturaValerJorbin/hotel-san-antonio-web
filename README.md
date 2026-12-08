@@ -59,6 +59,10 @@ Las vistas no abren conexiones ni consultan la base directamente. Los formulario
 4. En el panel de Mercado Pago, si dispones de una URL HTTPS pública, configura el evento **Order** del entorno de prueba en `/pagos/mercado-pago/webhook` y coloca la firma secreta en `MERCADO_PAGO_WEBHOOK_SECRET`. El retorno del navegador también verifica la orden aunque no se haya configurado el webhook.
 5. Para reconciliar pagos pendientes y liberar reservas de prueba abandonadas, ejecuta `php artisan schedule:work` en otra terminal o `php artisan hotel:conciliar-pagos` al probar manualmente. Las órdenes duran 30 minutos. La habitación se libera cuando vence el pago o se confirma un reembolso total antes del check-in. Las notificaciones autorizadas y la pantalla de estado consultan el resultado directamente. El trabajo programado vuelve a revisar los pagos aprobados una vez al día para detectar reembolsos. Los reembolsos parciales descuentan solo el importe devuelto del total pagado.
 
+### Mostrar el autocompletado de DNI en la reserva web
+
+Con `APP_ENV=local`, abre **Reservar** y escribe `00000001` para completar el nombre ficticio «Ana Pérez Demo». La demostración funciona sin credenciales ni peticiones a VerificaPE.
+
 ### Activar la consulta de DNI en recepción
 
 1. Registra y verifica tu cuenta en VerificaPE. Copia la clave de la API en `VERIFICAPE_API_KEY` dentro de tu `.env` local y ejecuta `php artisan config:clear`.

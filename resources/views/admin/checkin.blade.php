@@ -32,7 +32,6 @@
         <div class="col-12 col-lg-4">
             <section class="sa-card sa-card-cuerpo h-100">
                 <h2 class="h5"><i class="bi bi-person text-danger"></i> Datos del huésped</h2>
-                <div class="mb-3"><label class="form-label">Nombre completo</label><input class="form-control" value="{{ $r["nombre_completo"] }}" readonly></div>
                 <div class="mb-3"><label class="form-label">{{ $r["tipo_documento"] }}</label><input class="form-control" value="{{ $r["numero_documento"] }}" readonly></div>
                 @if ($puedeConsultarDni)
                     @if (filled(config('services.verificape.api_key')))
@@ -48,6 +47,7 @@
                         <p class="small text-muted">Consulta de DNI sin configurar.</p>
                     @endif
                 @endif
+                <div class="mb-3"><label class="form-label">Nombre completo</label><input class="form-control" value="{{ $r["nombre_completo"] }}" readonly></div>
                 <div class="mb-3"><label class="form-label">Celular</label><input class="form-control" value="{{ $r["telefono"] }}" readonly></div>
                 <div><label class="form-label">Correo electrónico</label><input class="form-control" value="{{ $r["correo"] ?? "—" }}" readonly></div>
             </section>
