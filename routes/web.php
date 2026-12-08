@@ -41,6 +41,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
     Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])->name('perfil.foto.update');
     Route::get('/reservas', [ReservaController::class, 'reservas'])->middleware('can:reservas.ver')->name('reservas');
     Route::get('/checkin', [ReservaController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin');
+    Route::post('/checkin/{reserva}/dni', [ReservaController::class, 'consultarDni'])
+        ->whereNumber('reserva')->middleware(['can:reservas.checkin', 'throttle:5,1,checkin-dni:'])->name('checkin.dni');
     Route::get('/disponibilidad', [ReservaController::class, 'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');
     Route::get('/mensajes', [ContactoController::class, 'mensajes'])->middleware('can:mensajes.gestionar')->name('mensajes');
     Route::post('/checkin', [OperacionController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin.store');

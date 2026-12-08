@@ -59,6 +59,12 @@ Las vistas no abren conexiones ni consultan la base directamente. Los formulario
 4. En el panel de Mercado Pago, si dispones de una URL HTTPS pública, configura el evento **Order** del entorno de prueba en `/pagos/mercado-pago/webhook` y coloca la firma secreta en `MERCADO_PAGO_WEBHOOK_SECRET`. El retorno del navegador también verifica la orden aunque no se haya configurado el webhook.
 5. Para reconciliar pagos pendientes y liberar reservas de prueba abandonadas, ejecuta `php artisan schedule:work` en otra terminal o `php artisan hotel:conciliar-pagos` al probar manualmente. Las órdenes duran 30 minutos. La habitación se libera cuando vence el pago o se confirma un reembolso total antes del check-in. Las notificaciones autorizadas y la pantalla de estado consultan el resultado directamente. El trabajo programado vuelve a revisar los pagos aprobados una vez al día para detectar reembolsos. Los reembolsos parciales descuentan solo el importe devuelto del total pagado.
 
+### Activar la consulta de DNI en recepción
+
+1. Registra y verifica tu cuenta en VerificaPE. Copia la clave de la API en `VERIFICAPE_API_KEY` dentro de tu `.env` local y ejecuta `php artisan config:clear`.
+2. En el panel, abre **Reservas → Check-in → Datos del huésped → Consultar DNI**. La reserva debe estar confirmada, con fechas vigentes y un DNI registrado.
+3. Contrasta el nombre devuelto con el documento presentado por el huésped. La consulta muestra el nombre y el registro del check-in sigue siendo manual.
+
 ## Base existente y respaldo
 
 La migración `2026_10_14_000001_adopt_hotel_schema` reconoce las 23 tablas originales, comprueba sus columnas y vistas y registra la adopción sin reemplazar registros. Durante esta migración se compararon hashes del contenido de todas las tablas; el informe quedó en `storage/qa/conservacion-datos.json`.
