@@ -49,7 +49,7 @@
                 }
 
                 const datos = await respuesta.json();
-                resultado.textContent = "Nombre devuelto por VerificaPE: " + datos.nombre_completo;
+                resultado.textContent = "Nombre devuelto por Factiliza: " + datos.nombre_completo;
             } catch {
                 resultado.textContent = errorGeneral;
             } finally {

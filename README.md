@@ -61,7 +61,7 @@ Las vistas no abren conexiones ni consultan la base directamente. Los formulario
 
 ### Activar la consulta de DNI en recepción
 
-1. Registra y verifica tu cuenta en VerificaPE. Copia la clave de la API en `VERIFICAPE_API_KEY` dentro de tu `.env` local y ejecuta `php artisan config:clear`.
+1. Registra y verifica tu cuenta en Factiliza. Copia el token de **API Consulta** en `FACTILIZA_TOKEN` dentro de tu `.env` local y ejecuta `php artisan config:clear`.
 2. En el panel, abre **Reservas → Check-in → Datos del huésped → Consultar DNI**. La reserva debe estar confirmada, con fechas vigentes y un DNI registrado.
 3. Contrasta el nombre devuelto con el documento presentado por el huésped. La consulta muestra el nombre y el registro del check-in sigue siendo manual.
 

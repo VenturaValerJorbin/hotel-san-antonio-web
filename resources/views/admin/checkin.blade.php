@@ -34,7 +34,7 @@
                 <h2 class="h5"><i class="bi bi-person text-danger"></i> Datos del huésped</h2>
                 <div class="mb-3"><label class="form-label">{{ $r["tipo_documento"] }}</label><input class="form-control" value="{{ $r["numero_documento"] }}" readonly></div>
                 @if ($puedeConsultarDni)
-                    @if (filled(config('services.verificape.api_key')))
+                    @if (filled(config('services.factiliza.token')))
                         <div class="mb-3">
                             <button type="button" class="btn-linea d-none"
                                     data-consulta-dni="{{ route('admin.checkin.dni', $r['id']) }}"

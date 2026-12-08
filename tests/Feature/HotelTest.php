@@ -142,15 +142,18 @@ class HotelTest extends TestCase
 
     public function test_checkin_consults_only_the_booked_guest_dni_for_authorized_staff(): void
     {
-        config(['services.verificape.api_key' => 'clave-ficticia']);
+        config(['services.factiliza.token' => 'token-ficticio']);
         Http::preventStrayRequests();
 
         $dni = '01234567';
-        $proveedor = 'https://api.verificape.com/v2/dni/simple/'.$dni;
+        $proveedor = 'https://api.factiliza.com/v1/dni/info/'.$dni;
         Http::fake([$proveedor => Http::response([
             'success' => true,
-            'data' => ['dni' => $dni, 'fullName' => 'CARLA EJEMPLO PRUEBA', 'names' => 'CARLA'],
-            'creditsRemaining' => 249,
+            'data' => [
+                'numero' => $dni,
+                'nombre_completo' => 'EJEMPLO PRUEBA, CARLA',
+                'direccion' => 'DIRECCIÓN FICTICIA',
+            ],
         ])]);
 
         $this->post('/reservas', $this->datos(['numero_documento' => $dni]))->assertSessionHasNoErrors();
@@ -169,25 +172,25 @@ class HotelTest extends TestCase
         $this->get('/admin/checkin?id='.$reserva->id)->assertOk()->assertSee('Consultar DNI');
         $this->postJson($ruta, ['numero_documento' => '99999999'])
             ->assertOk()
-            ->assertExactJson(['nombre_completo' => 'CARLA EJEMPLO PRUEBA']);
+            ->assertExactJson(['nombre_completo' => 'EJEMPLO PRUEBA, CARLA']);
 
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === $proveedor
             && $request->method() === 'GET'
-            && $request->hasHeader('Authorization', 'Bearer clave-ficticia'));
+            && $request->hasHeader('Authorization', 'Bearer token-ficticio'));
         $this->assertSame('Ana Torres', $reserva->huesped->fresh()->nombre_completo);
         $this->assertSame('confirmada', $reserva->fresh()->estado);
     }
 
     public function test_checkin_handles_unconfigured_service_and_document_lookup_failures(): void
     {
-        config(['services.verificape.api_key' => null]);
+        config(['services.factiliza.token' => null]);
         Http::preventStrayRequests();
-        $proveedor = 'https://api.verificape.com/v2/dni/simple/01234567';
+        $proveedor = 'https://api.factiliza.com/v1/dni/info/01234567';
         Http::fake([$proveedor => Http::sequence()
             ->pushStatus(404)
             ->pushStatus(402)
-            ->push(['success' => true, 'data' => ['dni' => '99999999', 'fullName' => 'DNI DISTINTO']])]);
+            ->push(['success' => true, 'data' => ['numero' => '99999999', 'nombre_completo' => 'DNI DISTINTO']])]);
 
         $this->post('/reservas', $this->datos(['numero_documento' => '01234567']))->assertSessionHasNoErrors();
         $reserva = Reserva::whereHas('huesped', fn ($query) => $query->where('numero_documento', '01234567'))->sole();
@@ -195,7 +198,7 @@ class HotelTest extends TestCase
         $ruta = route('admin.checkin.dni', $reserva);
 
         $this->postJson($ruta)->assertServiceUnavailable();
-        config(['services.verificape.api_key' => 'clave-ficticia']);
+        config(['services.factiliza.token' => 'token-ficticio']);
 
         $reserva->update(['estado' => 'cancelada']);
         $this->postJson($ruta)->assertUnprocessable();
