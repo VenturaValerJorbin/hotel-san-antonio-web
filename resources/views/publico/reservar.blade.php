@@ -75,8 +75,7 @@
                         <div class="col-12 col-sm-8">
                             <label class="form-label requerido" for="numero_documento">Número de documento</label>
                             <input class="form-control @error('numero_documento') is-invalid @enderror" id="numero_documento" name="numero_documento" maxlength="12"
-                                placeholder="Ej. 12345678" value="{{ old("numero_documento") }}" inputmode="text" required
-                                @env('local') data-dni-demo="00000001" data-nombre-demo="Ana Pérez Demo" @endenv>
+                                placeholder="Ej. 12345678" value="{{ old("numero_documento") }}" inputmode="text" required>
                             <x-error-campo campo="numero_documento" />
                         </div>
                         <div class="col-12">

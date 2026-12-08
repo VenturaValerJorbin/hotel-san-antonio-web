@@ -267,31 +267,6 @@
         actualizarDocumento();
         $("tipo_documento").addEventListener("change", () => { actualizarDocumento(); validarCampo("numero_documento"); });
 
-        const datosDemo = form.querySelector("[data-dni-demo]");
-        if (datosDemo) {
-            const documento = $("numero_documento");
-            const tipoDocumento = $("tipo_documento");
-            const nombre = $("nombre_completo");
-            let autocompletado = false;
-
-            const actualizarNombreDemo = () => {
-                const coincide = tipoDocumento.value === "DNI" && documento.value.trim() === datosDemo.dataset.dniDemo;
-                if (coincide && !nombre.value.trim()) {
-                    nombre.value = datosDemo.dataset.nombreDemo;
-                    autocompletado = true;
-                    validarCampo("nombre_completo");
-                } else if (!coincide && autocompletado) {
-                    nombre.value = "";
-                    autocompletado = false;
-                }
-            };
-
-            nombre.addEventListener("input", () => { autocompletado = false; });
-            tipoDocumento.addEventListener("change", actualizarNombreDemo);
-            documento.addEventListener("input", actualizarNombreDemo);
-            actualizarNombreDemo();
-        }
-
         // Revalida un campo apenas el huesped lo corrige, sin esperar a reenviar el formulario
         ["tipo_id", "fecha_ingreso", "fecha_salida", "nombre_completo", "numero_documento", "telefono", "correo"].forEach((campo) => {
             $(campo).addEventListener("input", () => { if ($(campo).classList.contains("is-invalid")) validarCampo(campo); });
