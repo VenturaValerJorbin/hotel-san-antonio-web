@@ -7,22 +7,21 @@
 
 <main class="container py-4 py-lg-5">
     @if (!$reserva)
-        @if ($limiteSuperado)
-            <div class="alert alert-warning">Hiciste demasiadas búsquedas seguidas. Espera un momento y vuelve a intentar.</div>
-        @elseif ($buscado)
-            <div class="alert alert-warning">No encontramos ninguna reserva con ese código y ese documento. Verifica ambos datos.</div>
+        @if (session('comprobante_error') || $errors->any())
+            <div class="alert alert-warning" role="alert">{{ session('comprobante_error') ?? $errors->first() }}</div>
         @endif
         <section class="sa-card sa-card-cuerpo mx-auto" style="max-width: 32rem">
             <h2 class="h4"><i class="bi bi-search text-danger"></i> Buscar mi reserva</h2>
             <p class="text-muted small">Ingresa el código que te dimos al confirmar tu reserva y el documento con el que la hiciste.</p>
-            <form method="get" class="row g-3">
+            <form method="post" action="{{ route('comprobante.buscar') }}" class="row g-3">
+                @csrf
                 <div class="col-12">
                     <label class="form-label requerido" for="codigo">Código de reserva</label>
-                    <input class="form-control" id="codigo" name="codigo" maxlength="10" placeholder="Ej. SAAB12CD34" value="{{ $codigo }}" required>
+                    <input class="form-control" id="codigo" name="codigo" maxlength="12" placeholder="Ej. SAAB12CD34" autocomplete="off" required>
                 </div>
                 <div class="col-12">
                     <label class="form-label requerido" for="numero_documento">DNI o pasaporte</label>
-                    <input class="form-control" id="numero_documento" name="numero_documento" maxlength="12" placeholder="Ej. 12345678" value="{{ $documento }}" required>
+                    <input class="form-control" id="numero_documento" name="numero_documento" maxlength="20" placeholder="Ej. 12345678" autocomplete="off" required>
                 </div>
                 <div class="col-12"><button class="btn-sa w-100" type="submit">Buscar</button></div>
             </form>

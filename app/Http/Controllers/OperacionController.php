@@ -28,7 +28,9 @@ class OperacionController extends Controller
                 return redirect()->route('pagos.mercado-pago.estado', $reserva['mp_referencia']);
             }
 
-            return redirect()->route('comprobante',['codigo'=>$reserva['codigo'],'numero_documento'=>$datos['numero_documento']])
+            $request->session()->put('comprobante_reserva_id', $reserva['id']);
+
+            return redirect()->route('comprobante.ver')
                 ->with('flash',['ok'=>true,'mensaje'=>'Reserva confirmada. Aquí tienes tu comprobante.']);
         } catch (\DomainException $e) {
             return redirect()->route('reservar')->withInput()->with('flash',['ok'=>false,'mensaje'=>$e->getMessage()]);

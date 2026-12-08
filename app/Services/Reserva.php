@@ -46,11 +46,19 @@ class Reserva
     // sin necesidad de haber guardado nada mas (ni de crear una cuenta).
     public function buscarComprobante(string $codigo, string $numeroDocumento): ?array
     {
-        $reserva = $this->reservaRepo->porCodigoYDocumento($codigo, $numeroDocumento);
-        if (!$reserva) {
-            return null;
+        return $this->conPagos($this->reservaRepo->porCodigoYDocumento($codigo, $numeroDocumento));
+    }
+
+    public function comprobantePorId(int $id): ?array
+    {
+        return $this->conPagos($this->reservaRepo->comprobantePorId($id));
+    }
+
+    private function conPagos(?array $reserva): ?array
+    {
+        if ($reserva !== null) {
+            $reserva["pagos"] = $this->pagoRepo->listarPorReserva((int) $reserva["id"]);
         }
-        $reserva["pagos"] = $this->pagoRepo->listarPorReserva((int) $reserva["id"]);
         return $reserva;
     }
 
@@ -247,6 +255,7 @@ class Reserva
             $conn->commit();
             $pagado = $mercadoPago ? 0 : $adelanto;
             return [
+                "id" => $reservaId,
                 "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $pagado, "saldo" => round($totalConDescuento - $pagado, 2),
                 "mp_referencia" => $referencia,
                 "habitacion" => $habitacion["numero"], "piso" => (int) $habitacion["piso"],

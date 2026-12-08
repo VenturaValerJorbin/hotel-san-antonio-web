@@ -72,12 +72,24 @@ class HotelTest extends TestCase
     }
     public function test_reservation_checkin_checkout_and_points(): void
     {
-        $this->post('/reservas',$this->datos())->assertSessionHasNoErrors()->assertRedirect();
+        $this->post('/reservas',$this->datos())->assertSessionHasNoErrors()->assertRedirect('/comprobante/ver');
         $reserva=Reserva::whereHas('huesped',fn($q)=>$q->where('numero_documento','76543210'))->firstOrFail();
         $this->assertEquals('confirmada',$reserva->estado);
         $this->assertEquals(1,$reserva->pagos()->count());
-        $this->get('/comprobante?codigo='.$reserva->codigo.'&numero_documento=76543210')->assertOk()->assertSee($reserva->codigo);
-        $this->get('/comprobante?codigo='.$reserva->codigo.'&numero_documento=87654321')->assertOk()->assertSee('No encontramos');
+        $this->get('/comprobante/ver')->assertOk()->assertSee($reserva->codigo)->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->get('/comprobante?codigo='.$reserva->codigo.'&numero_documento=76543210')->assertRedirect('/comprobante');
+        $this->get('/views/publico/comprobante.php?codigo='.$reserva->codigo.'&numero_documento=76543210')
+            ->assertRedirect('/comprobante');
+
+        $this->get('/comprobante')->assertOk();
+        $this->get('/comprobante/ver')->assertRedirect('/comprobante');
+        $this->post('/comprobante', ['codigo' => $reserva->codigo, 'numero_documento' => '87654321'])
+            ->assertRedirect('/comprobante');
+        $this->get('/comprobante')->assertOk()->assertSee('No encontramos');
+        $this->post('/comprobante', ['codigo' => $reserva->codigo, 'numero_documento' => '76543210'])
+            ->assertRedirect('/comprobante/ver');
+        $this->get('/comprobante/ver')->assertOk()->assertSee($reserva->codigo);
+        $this->get('/comprobante/ver')->assertOk()->assertSee($reserva->codigo);
         $this->actingAs($this->personal());
         $this->get('/admin/checkin?id='.$reserva->id)->assertOk();
         $this->post('/admin/checkin',['id'=>$reserva->id,'habitacion_id'=>$reserva->habitacion_id])->assertRedirect('/admin/reservas');
@@ -299,6 +311,7 @@ class HotelTest extends TestCase
     public function test_csrf_protects_public_forms(): void
     {
         $this->app['env']='local'; // Laravel omite CSRF por defecto durante las pruebas.
+        $this->post('/comprobante', [])->assertStatus(419);
         $this->post('/contacto',[])->assertStatus(419);
         $this->post('/reservas',[])->assertStatus(419);
         $this->post('/login',[])->assertStatus(419);

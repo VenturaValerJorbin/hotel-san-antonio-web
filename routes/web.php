@@ -9,13 +9,17 @@ foreach (['nosotros','ubicacion','recomendaciones','restaurante','terminos','pri
 Route::get('/habitaciones',[HabitacionController::class,'habitaciones'])->name('habitaciones');
 Route::get('/habitacion',[HabitacionController::class,'habitacion'])->name('habitacion');
 Route::get('/reservar',[ReservaController::class,'reservar'])->name('reservar');
-Route::get('/comprobante',[ReservaController::class,'comprobante'])->name('comprobante');
+Route::get('/comprobante', [\App\Http\Controllers\ComprobanteController::class, 'formulario'])->name('comprobante');
+Route::post('/comprobante', [\App\Http\Controllers\ComprobanteController::class, 'buscar'])->name('comprobante.buscar');
+Route::get('/comprobante/ver', [\App\Http\Controllers\ComprobanteController::class, 'mostrar'])->name('comprobante.ver');
 Route::post('/pagos/mercado-pago/webhook', [\App\Http\Controllers\PagoReservaController::class, 'notificar'])
     ->name('pagos.mercado-pago.webhook');
 Route::get('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'estado'])
     ->whereUuid('referencia')->middleware('throttle:15,1')->name('pagos.mercado-pago.estado');
 Route::post('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'iniciar'])
     ->whereUuid('referencia')->middleware('throttle:10,1')->name('pagos.mercado-pago.iniciar');
+Route::post('/pagos/mercado-pago/{referencia}/comprobante', [\App\Http\Controllers\PagoReservaController::class, 'comprobante'])
+    ->whereUuid('referencia')->middleware('throttle:10,1')->name('pagos.mercado-pago.comprobante');
 Route::get('/contacto',[ContactoController::class,'contacto'])->name('contacto');
 Route::get('/puntos',[PuntosController::class,'puntos'])->name('puntos');
 Route::get('/consultar-puntos',[PuntosController::class,'consultar'])->middleware('throttle:15,1')->name('puntos.consultar');

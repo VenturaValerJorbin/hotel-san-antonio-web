@@ -51,6 +51,16 @@ class PagoReservaController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function comprobante(Request $request, string $referencia, PagoReserva $pagos)
+    {
+        $pago = $pagos->porReferencia($referencia);
+        abort_unless($pago->estado === 'aprobado', 404);
+
+        $request->session()->put('comprobante_reserva_id', (int) $pago->reserva_id);
+
+        return redirect()->route('comprobante.ver');
+    }
+
     public function iniciar(string $referencia, PagoReserva $pagos)
     {
         $pago = $pagos->porReferencia($referencia);

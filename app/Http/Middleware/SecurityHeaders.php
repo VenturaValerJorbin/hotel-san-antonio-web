@@ -29,7 +29,7 @@ class SecurityHeaders
 
         // Paginas sensibles (panel, login, comprobante, puntos): que el navegador no las
         // guarde en cache ni revele a donde iba el usuario si sale a otro sitio.
-        if ($request->is('admin', 'admin/*', 'login', 'comprobante', 'consultar-puntos', 'pagos/mercado-pago/*')) {
+        if ($request->is('admin', 'admin/*', 'login', 'comprobante', 'comprobante/*', 'views/publico/comprobante.php', 'consultar-puntos', 'pagos/mercado-pago/*')) {
             $response->headers->set('Cache-Control', 'no-store, private');
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }

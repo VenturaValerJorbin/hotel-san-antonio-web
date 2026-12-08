@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Habitacion;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class Reserva extends Dao
@@ -131,7 +132,20 @@ class Reserva extends Dao
     // solo el deberia tener), asi nadie puede ver una reserva ajena solo adivinando el codigo.
     public function porCodigoYDocumento(string $codigo, string $numeroDocumento): ?array
     {
-        $fila = DB::table('vista_reserva as v')
+        $fila = $this->consultaComprobante()->where('v.codigo', $codigo)
+            ->where('hu.numero_documento', $numeroDocumento)->first();
+        return $fila ? (array) $fila : null;
+    }
+
+    public function comprobantePorId(int $id): ?array
+    {
+        $fila = $this->consultaComprobante()->where('v.id', $id)->first();
+        return $fila ? (array) $fila : null;
+    }
+
+    private function consultaComprobante(): Builder
+    {
+        return DB::table('vista_reserva as v')
             ->join('reserva as r', 'r.id', '=', 'v.id')
             ->join('huesped as hu', 'hu.id', '=', 'v.huesped_id')
             ->join('habitacion as hab', 'hab.id', '=', 'v.habitacion_id')
@@ -142,11 +156,7 @@ class Reserva extends Dao
                 'hu.nombre_completo', 'hu.tipo_documento', 'hu.numero_documento', 'hu.telefono', 'hu.correo',
                 'hab.numero as habitacion', 'hab.piso', 'pp.nombre as plan_pension'
             )
-            ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
-            ->where('v.codigo', $codigo)
-            ->where('hu.numero_documento', $numeroDocumento)
-            ->first();
-        return $fila ? (array) $fila : null;
+            ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo');
     }
 
     public function registrarEntrada(int $id, int $habitacionId, string $observaciones, int $usuarioId): void

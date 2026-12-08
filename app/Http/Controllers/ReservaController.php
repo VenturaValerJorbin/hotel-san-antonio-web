@@ -36,34 +36,6 @@ class ReservaController extends Controller
         return view('publico.reservar', get_defined_vars());
     }
 
-    public function comprobante(Request $request, \App\Services\LimiteIntento $limiteIntentoService, \App\Services\Reserva $reservaService)
-    {
-        $request->validate(array_fill_keys(array_keys($request->query()), ['nullable','string','max:255']));
-        $antiguo = old();
-        $errores = collect(session('errors')?->getBag('default')->messages() ?? [])->map(fn($messages) => $messages[0])->all();
-
-        $titulo = "Comprobante de reserva";
-        $codigo = strtoupper(trim($request->query("codigo") ?? ""));
-        $documento = strtoupper(trim($request->query("numero_documento") ?? ""));
-        $buscado = $codigo !== "" || $documento !== "";
-        $limiteSuperado = false;
-        $reserva = null;
-        if ($buscado) {
-            // Sin esto, alguien podria probar miles de combinaciones de codigo+documento seguidas.
-            try {
-                $limiteIntentoService->verificar("comprobante", 10, 60, (string) $request->ip());
-                $reserva = $reservaService->buscarComprobante($codigo, $documento);
-            } catch (\DomainException $e) {
-                $limiteSuperado = true;
-            }
-        }
-        
-        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel",
-            "checkout" => "Finalizada", "cancelada" => "Cancelada", "no_show" => "No llegó"];
-        $metodos = ["yape" => "Yape", "tarjeta" => "Tarjeta Visa", "transferencia" => "Transferencia", "efectivo" => "Efectivo"];
-        return view('publico.comprobante', get_defined_vars());
-    }
-
     public function reservas(Request $request, \App\Services\Reserva $reservaService)
     {
         $request->validate(array_fill_keys(array_keys($request->query()), ['nullable','string','max:255']));

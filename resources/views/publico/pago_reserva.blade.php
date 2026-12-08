@@ -27,9 +27,10 @@
             @else
                 <p class="alert alert-success">Pago aprobado.</p>
             @endif
-            <a class="btn-sa text-decoration-none" href="{{ route('comprobante', [
-                'codigo' => $pago->reserva->codigo, 'numero_documento' => $pago->reserva->huesped->numero_documento,
-            ]) }}">Ver comprobante</a>
+            <form method="post" action="{{ route('pagos.mercado-pago.comprobante', $pago->mp_referencia) }}">
+                @csrf
+                <button type="submit" class="btn-sa">Ver comprobante</button>
+            </form>
         @elseif ($pago->estado === 'pendiente')
             <p class="alert alert-warning">El pago está pendiente. La reserva se confirma al verificar el pago.</p>
             <form method="post" action="{{ route('pagos.mercado-pago.iniciar', $pago->mp_referencia) }}">

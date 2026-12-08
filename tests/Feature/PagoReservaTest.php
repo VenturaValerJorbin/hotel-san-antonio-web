@@ -84,14 +84,17 @@ class PagoReservaTest extends TestCase
 
         $this->post($ruta)->assertRedirect(self::CHECKOUT);
         $this->post($ruta)->assertRedirect(self::CHECKOUT);
+        $this->post($ruta.'/comprobante')->assertNotFound();
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && $r->hasHeader('X-Idempotency-Key', $pago->mp_referencia)
             && $r['total_amount'] === $pago->monto
             && $r['config']['online']['success_url'] === 'https://hotel.test'.$ruta);
 
+        $this->get($ruta)->assertOk()->assertSee('Pago aprobado')->assertDontSee('70000001');
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado');
-        $this->get($ruta)->assertOk()->assertSee('Pago aprobado');
+        $this->post($ruta.'/comprobante')->assertRedirect('/comprobante/ver');
+        $this->get('/comprobante/ver')->assertOk()->assertSee($pago->reserva->codigo);
         Http::assertSentCount(3);
         $this->assertSame('confirmada', $pago->reserva->fresh()->estado);
         $this->assertSame('aprobado', $pago->fresh()->estado);
