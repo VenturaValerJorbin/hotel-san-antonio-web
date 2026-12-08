@@ -295,7 +295,10 @@ class HotelTest extends TestCase
     public function test_superadmin_can_create_and_edit_rooms_with_the_same_permission_as_the_panel(): void
     {
         $this->actingAs($this->personal('superadministrador'));
-        $this->get('/admin/habitaciones')->assertOk()->assertSee('Piso 3')->assertDontSee('Piso 4');
+        $this->get('/admin/habitaciones')->assertOk()
+            ->assertSee('25 habitaciones registradas')
+            ->assertSee('Piso 1 · 6')->assertSee('Piso 2 · 10')->assertSee('Piso 3 · 9')
+            ->assertDontSee('Piso 4');
         $datos = [
             'numero' => 'T997', 'piso' => 1, 'tipo_id' => $this->tipoEjecutiva(),
             'estado' => 'disponible', 'descripcion' => 'Habitación de prueba',
@@ -307,6 +310,8 @@ class HotelTest extends TestCase
 
         $this->post('/admin/habitaciones', $datos)->assertSessionHas('flash.ok', true);
         $habitacion = Habitacion::where('numero', 'T997')->sole();
+        $this->get('/admin/habitaciones')->assertOk()
+            ->assertSee('26 habitaciones registradas')->assertSee('Piso 1 · 7');
         $this->post('/admin/habitaciones', array_replace($datos, [
             'id' => $habitacion->id, 'estado' => 'limpieza',
         ]))->assertSessionHas('flash.ok', true);

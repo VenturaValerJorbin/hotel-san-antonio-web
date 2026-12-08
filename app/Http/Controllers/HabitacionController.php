@@ -52,6 +52,8 @@ class HabitacionController extends Controller
         $activo = "habitaciones";
         $bo = $habitacionService;
         $habitaciones = $bo->listar();
+        $habitacionesPorPiso = array_count_values(array_column($habitaciones, 'piso'));
+        ksort($habitacionesPorPiso);
         $tipos = $bo->tipos();
         
         // Si viene ?editar=ID se carga la habitacion en el formulario (UPDATE); si no, el formulario crea (CREATE)

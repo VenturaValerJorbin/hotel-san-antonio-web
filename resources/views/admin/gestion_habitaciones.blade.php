@@ -1,7 +1,13 @@
 @extends('layouts.panel')
 @section('contenido')
 
-<h1 class="h3 mb-3">Gestión de habitaciones</h1>
+<h1 class="h3 mb-2">Gestión de habitaciones</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="fw-semibold">{{ count($habitaciones) }} {{ count($habitaciones) === 1 ? 'habitación registrada' : 'habitaciones registradas' }}</span>
+    @foreach ($habitacionesPorPiso as $piso => $cantidad)
+        <span class="badge rounded-pill text-bg-light border">Piso {{ $piso }} · {{ $cantidad }}</span>
+    @endforeach
+</div>
 
 <section class="sa-card sa-card-cuerpo mb-4">
     <h2 class="h5">{{ $editar ? "Editar habitación " . $editar->numero : "Nueva habitación" }}</h2>
@@ -59,10 +65,11 @@
 <div class="sa-card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Número</th><th>Piso</th><th>Tipo</th><th class="text-end">Precio / noche</th><th>Estado</th><th>Operaciones</th></tr></thead>
+            <thead><tr><th scope="col" class="text-center">N.º</th><th scope="col">Habitación</th><th>Piso</th><th>Tipo</th><th class="text-end">Precio / noche</th><th>Estado</th><th>Operaciones</th></tr></thead>
             <tbody>
-                @foreach ($habitaciones as $h)
+                @forelse ($habitaciones as $h)
                     <tr>
+                        <td class="text-center text-muted">{{ $loop->iteration }}</td>
                         <td class="fw-bold">{{ $h->numero }}</td>
                         <td>{{ $h->piso }}</td>
                         <td>
@@ -84,7 +91,9 @@
                             </div>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr><td colspan="7" class="text-center text-muted py-4">No hay habitaciones registradas.</td></tr>
+                @endforelse
             </tbody>
         </table>
     </div>
