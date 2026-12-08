@@ -16,8 +16,17 @@
             <p class="alert alert-warning" role="alert">No pudimos verificar el estado en Mercado Pago. Puedes consultarlo de nuevo en unos instantes.</p>
         @endif
 
-        @if ($pago->estado === 'aprobado')
-            <p class="alert alert-success">Pago aprobado. Tu reserva está confirmada.</p>
+        @if ($pago->estado === 'reembolsado')
+            <p class="alert alert-info">Pago reembolsado por Mercado Pago.</p>
+            @if ($pago->reserva->estado === 'cancelada')
+                <p>La reserva fue cancelada.</p>
+            @endif
+        @elseif ($pago->estado === 'aprobado')
+            @if ($pago->monto_reembolsado > 0)
+                <p class="alert alert-info">Reembolso parcial de {{ soles($pago->monto_reembolsado) }}.</p>
+            @else
+                <p class="alert alert-success">Pago aprobado.</p>
+            @endif
             <a class="btn-sa text-decoration-none" href="{{ route('comprobante', [
                 'codigo' => $pago->reserva->codigo, 'numero_documento' => $pago->reserva->huesped->numero_documento,
             ]) }}">Ver comprobante</a>

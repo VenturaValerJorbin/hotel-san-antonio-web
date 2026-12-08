@@ -58,12 +58,12 @@ class PagoReserva
     {
         return DB::transaction(function () use ($pago): Pago {
             $pago = Pago::query()->lockForUpdate()->findOrFail($pago->id);
-            if ($pago->estado !== 'pendiente') {
+            if (!in_array($pago->estado, ['pendiente', 'aprobado'], true)) {
                 return $pago;
             }
 
             if (!$pago->mp_orden) {
-                if ($pago->created_at->lte(now()->subMinutes(30))) {
+                if ($pago->estado === 'pendiente' && $pago->created_at->lte(now()->subMinutes(30))) {
                     $this->cerrar($pago, 'rechazado');
                 }
 
@@ -79,27 +79,44 @@ class PagoReserva
             }
 
             $estado = $orden['status'] ?? null;
-            if ($estado === 'processed' && ($orden['status_detail'] ?? null) === 'accredited') {
-                if (!$this->mismoImporte($orden['total_paid_amount'] ?? null, $pago->monto)) {
-                    throw new RuntimeException('El importe acreditado de Mercado Pago es incorrecto.');
-                }
+            $detalle = $orden['status_detail'] ?? null;
+            if ($estado === 'refunded') {
+                $this->registrarReembolso($pago, $pago->monto);
+            } elseif ($estado === 'processed' && $detalle === 'partially_refunded') {
+                $this->registrarReembolso($pago, $this->importeReembolsado($pago, $orden));
+            } elseif ($pago->estado === 'pendiente') {
+                if ($estado === 'processed' && $detalle === 'accredited') {
+                    if (!$this->mismoImporte($orden['total_paid_amount'] ?? null, $pago->monto)) {
+                        throw new RuntimeException('El importe acreditado de Mercado Pago es incorrecto.');
+                    }
 
-                $this->cerrar($pago, 'aprobado');
-            } elseif (in_array($estado, ['failed', 'canceled', 'cancelled', 'expired'], true)) {
-                $this->cerrar($pago, 'rechazado');
+                    $this->cerrar($pago, 'aprobado');
+                } elseif (in_array($estado, ['failed', 'canceled', 'cancelled', 'expired'], true)) {
+                    $this->cerrar($pago, 'rechazado');
+                }
             }
 
+            $pago->update(['mp_verificado_at' => now()]);
             return $pago;
         });
     }
 
-    public function reconciliarPendientes(): int
+    public function conciliar(): int
     {
         $errores = 0;
 
-        Pago::query()->where('pasarela', self::PASARELA)->where('estado', 'pendiente')
+        Pago::query()->where('pasarela', self::PASARELA)
             ->where(function ($pagos): void {
-                $pagos->whereNotNull('mp_orden')->orWhere('created_at', '<=', now()->subMinutes(30));
+                $pagos->where(function ($pendientes): void {
+                    $pendientes->where('estado', 'pendiente')->where(function ($iniciados): void {
+                        $iniciados->whereNotNull('mp_orden')->orWhere('created_at', '<=', now()->subMinutes(30));
+                    });
+                })->orWhere(function ($aprobados): void {
+                    $aprobados->where('estado', 'aprobado')->whereNotNull('mp_orden')
+                        ->where(function ($sinVerificar): void {
+                            $sinVerificar->whereNull('mp_verificado_at')->orWhere('mp_verificado_at', '<=', now()->subDay());
+                        });
+                });
             })->chunkById(50, function ($pagos) use (&$errores): void {
                 foreach ($pagos as $pago) {
                     try {
@@ -130,15 +147,72 @@ class PagoReserva
         $reserva->update(['estado' => $aprobado ? 'confirmada' : 'cancelada']);
     }
 
-    private function mismoImporte(mixed $remoto, string $local): bool
+    private function registrarReembolso(Pago $pago, string $importe): void
     {
-        if ((!is_string($remoto) && !is_int($remoto) && !is_float($remoto))
-            || !preg_match('/\A(\d{1,9})(?:\.(\d{1,2}))?\z/', (string) $remoto, $partes)) {
-            return false;
+        if ($this->centavos($importe) <= $this->centavos($pago->monto_reembolsado)) {
+            return;
         }
 
-        $decimal = (int) $partes[1].'.'.str_pad($partes[2] ?? '', 2, '0');
+        $reserva = $pago->reserva()->lockForUpdate()->firstOrFail();
+        $total = $importe === $pago->monto;
+        $pago->update([
+            'estado' => $total ? 'reembolsado' : 'aprobado',
+            'monto_reembolsado' => $importe,
+            'motivo_reembolso' => 'Reembolso confirmado por Mercado Pago.',
+            'fecha_reembolso' => now(),
+            'codigo_transaccion' => $pago->mp_orden,
+            'fecha_pago' => $pago->fecha_pago ?? ($total ? null : now()),
+        ]);
 
-        return $decimal === $local;
+        if ($total && in_array($reserva->estado, ['pendiente', 'confirmada'], true)) {
+            $reserva->update(['estado' => 'cancelada']);
+        } elseif (!$total && $reserva->estado === 'pendiente') {
+            $reserva->update(['estado' => 'confirmada']);
+        }
+    }
+
+    private function importeReembolsado(Pago $pago, array $orden): string
+    {
+        $reembolsos = $orden['transactions']['refunds'] ?? null;
+        if (!is_array($reembolsos)) {
+            throw new RuntimeException('Mercado Pago no devolvió el detalle de los reembolsos.');
+        }
+
+        $procesados = [];
+        foreach ($reembolsos as $reembolso) {
+            if (!is_array($reembolso) || ($reembolso['status'] ?? null) !== 'processed') {
+                continue;
+            }
+            $id = $reembolso['id'] ?? null;
+            $importe = $this->centavos($reembolso['amount'] ?? null);
+            if (!is_string($id) || $id === '' || $importe === null || $importe === 0) {
+                throw new RuntimeException('Mercado Pago no devolvió un reembolso parcial válido.');
+            }
+            $procesados[$id] = $importe;
+        }
+
+        $total = array_sum($procesados);
+        if ($total === 0 || $total >= $this->centavos($pago->monto)) {
+            throw new RuntimeException('El importe del reembolso parcial es incorrecto.');
+        }
+
+        return sprintf('%d.%02d', intdiv($total, 100), $total % 100);
+    }
+
+    private function mismoImporte(mixed $remoto, string $local): bool
+    {
+        $centavos = $this->centavos($remoto);
+
+        return $centavos !== null && $centavos === $this->centavos($local);
+    }
+
+    private function centavos(mixed $importe): ?int
+    {
+        if ((!is_string($importe) && !is_int($importe) && !is_float($importe))
+            || !preg_match('/\A(\d{1,9})(?:\.(\d{1,2}))?\z/', (string) $importe, $partes)) {
+            return null;
+        }
+
+        return (int) $partes[1] * 100 + (int) str_pad($partes[2] ?? '', 2, '0');
     }
 }

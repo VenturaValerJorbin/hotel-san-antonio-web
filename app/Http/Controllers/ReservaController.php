@@ -84,10 +84,8 @@ class ReservaController extends Controller
         $reservas = $bo->listar($filtros);
         $resumen = $bo->resumen();
         
-        // "pendiente" no se usa hoy (el pago es instantaneo, asi que toda reserva nace "confirmada"), pero
-        // se deja en el filtro para cuando se integre una pasarela real y el pago ya no sea inmediato.
-        // "cancelada" si se quita: el pago no es reembolsable, asi que no hay una accion de "cancelar".
-        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel", "checkout" => "Finalizada", "no_show" => "No llegó"];
+        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel",
+            "checkout" => "Finalizada", "cancelada" => "Cancelada", "no_show" => "No llegó"];
 
         return view('admin.reservas', get_defined_vars());
     }

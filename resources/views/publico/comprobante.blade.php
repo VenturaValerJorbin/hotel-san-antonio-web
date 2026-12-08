@@ -71,7 +71,8 @@
             @foreach ($reserva["pagos"] as $p)
                 <p class="small text-muted mb-1">
                     <i class="bi bi-receipt"></i> {{ soles($p["monto"]) }} por {{ $p['pasarela'] === 'mercadopago_prueba' ? 'Mercado Pago (prueba)' : ($metodos[$p["metodo"]] ?? $p["metodo"]) }}
-                    @if ($p['estado'] !== 'aprobado') · {{ ucfirst($p['estado']) }} @endif
+                    @if ($p["monto_reembolsado"] > 0) · Reembolso de {{ soles($p["monto_reembolsado"]) }} @endif
+                    @if (!in_array($p['estado'], ['aprobado', 'reembolsado'], true)) · {{ ucfirst($p['estado']) }} @endif
                     @if ($p["fecha_pago"]) · {{ fechaLarga($p["fecha_pago"]) }}@endif
                 </p>
             @endforeach

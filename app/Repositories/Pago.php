@@ -10,7 +10,7 @@ class Pago extends Dao
     public function listarPorReserva(int $reservaId): array
     {
         $stmt = $this->conn->prepare(
-            "SELECT tipo, monto, metodo, estado, pasarela, fecha_pago FROM pago WHERE reserva_id = :id ORDER BY id"
+            "SELECT tipo, monto, monto_reembolsado, metodo, estado, pasarela, fecha_pago FROM pago WHERE reserva_id = :id ORDER BY id"
         );
         $this->enlazar($stmt, [":id" => $reservaId]);
         $stmt->execute();

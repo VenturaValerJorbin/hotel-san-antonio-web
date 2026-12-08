@@ -83,14 +83,14 @@ return 0;
 })->purpose('Crear un usuario del personal sin reemplazar cuentas existentes');
 
 Artisan::command('hotel:conciliar-pagos', function (\App\Services\PagoReserva $pagos): int {
-    $errores = $pagos->reconciliarPendientes();
+    $errores = $pagos->conciliar();
     if ($errores > 0) {
         $this->warn("$errores pago(s) de prueba siguen pendientes de verificación.");
         return 1;
     }
 
     return 0;
-})->purpose('Verificar órdenes de Mercado Pago y liberar reservas de prueba vencidas');
+})->purpose('Actualizar pagos de prueba, vencimientos y reembolsos de Mercado Pago');
 
 Schedule::command('hotel:conciliar-pagos')->everyFiveMinutes()->withoutOverlapping()
     ->when(fn () => \App\Services\MercadoPago::habilitado());

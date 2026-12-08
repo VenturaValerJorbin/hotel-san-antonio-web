@@ -92,7 +92,7 @@ class PagoReservaTest extends TestCase
 
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado');
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado');
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
         $this->assertSame('confirmada', $pago->reserva->fresh()->estado);
         $this->assertSame('aprobado', $pago->fresh()->estado);
         $this->assertSame(1, $pago->reserva->pagos()->count());
@@ -182,6 +182,76 @@ class PagoReservaTest extends TestCase
         foreach (Http::recorded() as [$peticion]) {
             $this->assertTrue($peticion->hasHeader('X-Idempotency-Key', $pago->mp_referencia));
         }
+    }
+
+    public function test_total_refund_releases_a_booking_even_before_local_approval(): void
+    {
+        $pago = $this->reservar();
+        $pago->update(['mp_orden' => self::ORDEN]);
+        Http::fake([
+            self::API.'/'.self::ORDEN => Http::response($this->orden($pago, [
+                'status' => 'refunded', 'status_detail' => 'refunded',
+            ])),
+        ]);
+
+        $this->get($this->ruta($pago))->assertOk()->assertSee('Pago reembolsado')->assertSee('La reserva fue cancelada');
+        $this->get($this->ruta($pago))->assertOk()->assertSee('Pago reembolsado');
+
+        $pago->refresh();
+        $this->assertSame('reembolsado', $pago->estado);
+        $this->assertSame($pago->monto, $pago->monto_reembolsado);
+        $this->assertNotNull($pago->fecha_reembolso);
+        $this->assertSame('cancelada', $pago->reserva->fresh()->estado);
+        $this->assertEquals(0, DB::table('vista_reserva')->where('id', $pago->reserva_id)->value('saldo_pendiente'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_scheduled_reconciliation_detects_a_refund_after_approval(): void
+    {
+        $pago = $this->reservar();
+        $pago->update(['mp_orden' => self::ORDEN]);
+        Http::fake([
+            self::API.'/'.self::ORDEN => Http::sequence()
+                ->push($this->orden($pago, [
+                    'status' => 'processed', 'status_detail' => 'accredited', 'total_paid_amount' => $pago->monto,
+                ]))
+                ->push($this->orden($pago, ['status' => 'refunded', 'status_detail' => 'refunded'])),
+        ]);
+
+        $this->get($this->ruta($pago))->assertOk()->assertSee('Pago aprobado');
+        $pago->refresh();
+        $fechaPago = $pago->fecha_pago;
+        $this->artisan('hotel:conciliar-pagos')->assertSuccessful();
+        Http::assertSentCount(1);
+        $pago->update(['mp_verificado_at' => now()->subDay()->subMinute()]);
+        $this->artisan('hotel:conciliar-pagos')->assertSuccessful();
+
+        $this->assertSame('reembolsado', $pago->fresh()->estado);
+        $this->assertSame($fechaPago, $pago->fresh()->fecha_pago);
+        $this->assertSame('cancelada', $pago->reserva->fresh()->estado);
+        $this->assertEquals(0, DB::table('vista_reserva')->where('id', $pago->reserva_id)->value('monto_pagado'));
+    }
+
+    public function test_partial_refund_updates_net_amount_without_cancelling_the_booking(): void
+    {
+        $pago = $this->reservar();
+        $pago->update(['mp_orden' => self::ORDEN]);
+        $reembolso = ['id' => 'refund-fixture', 'status' => 'processed', 'amount' => '40.00'];
+        Http::fake([
+            self::API.'/'.self::ORDEN => Http::response($this->orden($pago, [
+                'status' => 'processed', 'status_detail' => 'partially_refunded',
+                'transactions' => ['refunds' => [$reembolso, $reembolso]],
+            ])),
+        ]);
+
+        $this->get($this->ruta($pago))->assertOk()->assertSee('Reembolso parcial');
+        $this->get($this->ruta($pago))->assertOk()->assertSee('Reembolso parcial');
+        $this->assertSame('aprobado', $pago->fresh()->estado);
+        $this->assertSame('40.00', $pago->fresh()->monto_reembolsado);
+        $this->assertSame('confirmada', $pago->reserva->fresh()->estado);
+        $reserva = DB::table('vista_reserva')->where('id', $pago->reserva_id)->first();
+        $this->assertEquals((float) $pago->monto - 40, $reserva->monto_pagado);
+        $this->assertEquals(40, $reserva->saldo_pendiente);
     }
 
     public function test_libera_una_reserva_abandonada_sin_orden(): void
