@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class MercadoPago
+{
+    private const API = 'https://api.mercadopago.com/v1/orders';
+
+    public static function habilitado(): bool
+    {
+        return (bool) config('services.mercado_pago.pruebas');
+    }
+
+    public function disponible(): bool
+    {
+        return self::habilitado() && trim((string) config('services.mercado_pago.access_token')) !== '';
+    }
+
+    public function crearOrden(string $referencia, string $monto, string $retorno): array
+    {
+        $orden = $this->cliente()->withHeader('X-Idempotency-Key', $referencia)->post(self::API, [
+            'type' => 'online',
+            'processing_mode' => 'manual',
+            'capture_mode' => 'automatic',
+            'expiration_time' => 'PT30M',
+            'external_reference' => $referencia,
+            'total_amount' => $monto,
+            'items' => [['title' => 'Reserva Hotel San Antonio', 'quantity' => 1, 'unit_price' => $monto]],
+            'config' => ['online' => [
+                'success_url' => $retorno,
+                'failure_url' => $retorno,
+                'pending_url' => $retorno,
+                'auto_return' => 'all',
+                'retries' => ['allowed' => false],
+            ]],
+        ])->throw()->json();
+
+        if (!is_array($orden) || !self::esOrdenDePrueba($orden['id'] ?? null)
+            || ($orden['external_reference'] ?? null) !== $referencia
+            || !$this->esCheckoutMercadoPago($orden['checkout_url'] ?? null)) {
+            throw new RuntimeException('Mercado Pago no devolvió un checkout de prueba válido.');
+        }
+
+        return $orden;
+    }
+
+    public function consultarOrden(string $id): array
+    {
+        if (!self::esOrdenDePrueba($id)) {
+            throw new RuntimeException('El identificador de la orden de prueba es inválido.');
+        }
+
+        $orden = $this->cliente()->get(self::API.'/'.$id)->throw()->json();
+        if (!is_array($orden) || ($orden['id'] ?? null) !== $id) {
+            throw new RuntimeException('Mercado Pago devolvió una orden distinta de la solicitada.');
+        }
+
+        return $orden;
+    }
+
+    public static function esOrdenDePrueba(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/\AORDTST[A-Z0-9]{10,74}\z/', $id) === 1;
+    }
+
+    private function esCheckoutMercadoPago(mixed $url): bool
+    {
+        if (!is_string($url)) {
+            return false;
+        }
+
+        $partes = parse_url($url);
+
+        return ($partes['scheme'] ?? '') === 'https'
+            && in_array(strtolower($partes['host'] ?? ''), ['www.mercadopago.com.pe', 'www.mercadopago.com', 'sandbox.mercadopago.com'], true)
+            && !isset($partes['user']) && !isset($partes['pass'])
+            && !isset($partes['port']);
+    }
+
+    private function cliente(): \Illuminate\Http\Client\PendingRequest
+    {
+        if (!$this->disponible()) {
+            throw new RuntimeException('Configura las credenciales de prueba de Mercado Pago.');
+        }
+
+        return Http::withToken((string) config('services.mercado_pago.access_token'))
+            ->acceptJson()->asJson()->connectTimeout(3)->timeout(8)
+            ->withoutRedirecting();
+    }
+}

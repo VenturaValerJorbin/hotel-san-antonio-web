@@ -14,6 +14,12 @@ return [
     |
     */
 
+    'mercado_pago' => [
+        'pruebas' => env('MERCADO_PAGO_PRUEBAS', false),
+        'access_token' => env('MERCADO_PAGO_ACCESS_TOKEN'),
+        'webhook_secret' => env('MERCADO_PAGO_WEBHOOK_SECRET'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
