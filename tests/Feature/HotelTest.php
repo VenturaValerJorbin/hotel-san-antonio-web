@@ -55,7 +55,8 @@ class HotelTest extends TestCase
         $this->get('/reservar')
             ->assertOk()
             ->assertSee('data-dni-demo="00000001"', false)
-            ->assertSee('Ana Pérez Demo');
+            ->assertSee('data-nombre-demo="Ana Pérez Demo"', false)
+            ->assertDontSeeText('00000001');
     }
 
     public function test_all_admin_pages_require_login_and_roles(): void
