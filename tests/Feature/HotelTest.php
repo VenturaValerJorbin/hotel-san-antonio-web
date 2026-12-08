@@ -91,6 +91,33 @@ class HotelTest extends TestCase
         $this->post('/admin/checkout',['id'=>$reserva->id]);
         $this->assertEquals($points,DB::table('movimiento_puntos')->where('reserva_id',$reserva->id)->count());
     }
+    public function test_checkin_checkout_and_balance_capture_the_signed_in_employees(): void
+    {
+        $huesped = Huesped::create([
+            'tipo_documento' => 'DNI', 'numero_documento' => '76543210', 'nombre_completo' => 'Ana Torres',
+            'telefono' => '914137531', 'correo' => 'ana@test.example',
+        ]);
+        DB::table('movimiento_puntos')->insert(['huesped_id' => $huesped->id, 'tipo' => 'ajuste', 'puntos' => 100]);
+        $this->post('/reservas', $this->datos(['modalidad_pago' => 'fraccionado']))->assertSessionHas('flash.ok', true);
+        $reserva = Reserva::where('huesped_id', $huesped->id)->sole();
+
+        $entrada = $this->personal();
+        $salida = $this->personal('recepcionista');
+        $this->actingAs($entrada)
+            ->post('/admin/checkin', ['id' => $reserva->id, 'habitacion_id' => $reserva->habitacion_id])
+            ->assertSessionHas('flash.ok', true);
+        $this->actingAs($salida)
+            ->post('/admin/checkout', ['id' => $reserva->id])
+            ->assertSessionHas('flash.ok', true);
+
+        $reserva->refresh();
+        $this->assertEquals($entrada->id, $reserva->usuario_checkin_id);
+        $this->assertEquals($salida->id, $reserva->usuario_checkout_id);
+        $this->assertNotNull($reserva->checkin_at);
+        $this->assertNotNull($reserva->checkout_at);
+        $this->assertEquals($salida->id, $reserva->pagos()->where('tipo', 'saldo')->sole()->usuario_id);
+    }
+
     public function test_returning_guests_keep_email_when_a_new_reservation_leaves_it_blank(): void
     {
         $this->post('/reservas', $this->datos())->assertSessionHas('flash.ok', true);
@@ -195,13 +222,14 @@ class HotelTest extends TestCase
         $occupant = Reserva::where('codigo', $first['codigo'])->firstOrFail();
         $next = $service->reservar($this->datos(['tipo_id' => $room->tipo_id, 'numero_documento' => '87654321']));
         $arrival = Reserva::where('codigo', $next['codigo'])->firstOrFail();
-        $service->registrarCheckin($occupant->id, $room->id, '');
+        $actor = $this->personal();
+        $service->registrarCheckin($occupant->id, $room->id, '', $actor->id);
         $room->update(['estado' => 'disponible']);
 
         $this->assertSame([], $service->detalleCheckin($arrival->id)['libres']);
         $hab = collect($service->tablero(today()->toDateString(), 7)['filas'])->firstWhere('numero', '201');
         $this->assertSame('ocupada', $hab['celdas'][0]);
-        $this->actingAs($this->personal());
+        $this->actingAs($actor);
         $this->post('/admin/checkin', ['id' => $arrival->id, 'habitacion_id' => $room->id])
             ->assertSessionHas('flash.ok', false);
         $this->assertSame('confirmada', $arrival->fresh()->estado);

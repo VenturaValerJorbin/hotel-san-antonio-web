@@ -19,7 +19,11 @@ class Reserva
         public float $saldoPendiente = 0,
         public string $modalidadPago = "completo",
         public string $estado = "pendiente",
-        public string $planPension = "Solo alojamiento"
+        public string $planPension = "Solo alojamiento",
+        public ?string $usuarioCheckin = null,
+        public ?string $usuarioCheckout = null,
+        public ?string $checkinEn = null,
+        public ?string $checkoutEn = null,
     ) {
     }
 }

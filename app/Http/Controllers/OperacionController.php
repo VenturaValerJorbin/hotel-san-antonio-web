@@ -60,11 +60,11 @@ class OperacionController extends Controller
     public function checkin(Request $request, Reserva $service)
     {
         $datos=$request->validate(['id'=>'required|integer|exists:reserva,id','habitacion_id'=>'required|integer|exists:habitacion,id','observaciones'=>'nullable|string|max:255']);
-        return $this->ejecutar(fn()=>$service->registrarCheckin($datos['id'],$datos['habitacion_id'],$datos['observaciones'] ?? ''),'Check-in registrado.',route('admin.reservas'));
+        return $this->ejecutar(fn()=>$service->registrarCheckin($datos['id'], $datos['habitacion_id'], $datos['observaciones'] ?? '', $request->user()->id),'Check-in registrado.',route('admin.reservas'));
     }
     public function checkout(Request $request, Reserva $service)
     {
         $datos=$request->validate(['id'=>'required|integer|exists:reserva,id']);
-        return $this->ejecutar(fn()=>$service->registrarCheckout($datos['id']),'Check-out registrado, saldo cobrado y puntos sumados.',route('admin.reservas'));
+        return $this->ejecutar(fn()=>$service->registrarCheckout($datos['id'], $request->user()->id),'Check-out registrado, saldo cobrado y puntos sumados.',route('admin.reservas'));
     }
 }

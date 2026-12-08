@@ -60,7 +60,10 @@ class Reserva
             fn($f) => new ReservaDTO(
                 $f["id"], $f["codigo"], $f["huesped"], $f["numero_documento"], $f["habitacion"], $f["tipo"],
                 $f["fecha_ingreso"], $f["fecha_salida"], $f["noches"], $f["monto_total"], $f["monto_pagado"],
-                $f["saldo_pendiente"], $f["modalidad_pago"], $f["estado"], $f["plan_pension"]
+                $f["saldo_pendiente"], $f["modalidad_pago"], $f["estado"], $f["plan_pension"],
+                $f["usuario_checkin"], $f["usuario_checkout"],
+                $f["checkin_at"] ? date('d/m/Y H:i', strtotime($f["checkin_at"])) : null,
+                $f["checkout_at"] ? date('d/m/Y H:i', strtotime($f["checkout_at"])) : null,
             ),
             $this->reservaRepo->listar($filtros)
         );
@@ -257,7 +260,7 @@ class Reserva
     }
 
     // Check-in: asigna la habitacion definitiva, guarda observaciones y ocupa la habitacion
-    public function registrarCheckin(int $id, int $habitacionId, string $observaciones): void
+    public function registrarCheckin(int $id, int $habitacionId, string $observaciones, int $usuarioId): void
     {
         $conn = $this->connection;
         try {
@@ -286,9 +289,8 @@ class Reserva
                 throw new \DomainException("La habitacion elegida no esta disponible para esas fechas.");
             }
 
-            $reservaDao->actualizarAsignacion($id, $habitacionId, $observaciones);
             $this->habitacionRepo->cambiarEstado($habitacionId, "ocupada");
-            $reservaDao->cambiarEstado($id, "checkin");
+            $reservaDao->registrarEntrada($id, $habitacionId, $observaciones, $usuarioId);
             $conn->commit();
         } catch (\Throwable $e) {
             if ($conn->transactionLevel() > 0) {
@@ -299,7 +301,7 @@ class Reserva
     }
 
     // Check-out: cobra el saldo, suma los puntos de la estadia y deja la habitacion en limpieza
-    public function registrarCheckout(int $id): void
+    public function registrarCheckout(int $id, int $usuarioId): void
     {
         $conn = $this->connection;
         try {
@@ -311,9 +313,9 @@ class Reserva
                 throw new \DomainException("Solo se puede hacer check-out de una reserva con check-in.");
             }
 
-            $this->cerrarEstadia($conn, $reserva);
+            $this->cerrarEstadia($reserva, $usuarioId);
             $this->habitacionRepo->cambiarEstado((int) $reserva["habitacion_id"], "limpieza");
-            $reservaDao->cambiarEstado($id, "checkout");
+            $reservaDao->registrarSalida($id, $usuarioId);
             $conn->commit();
         } catch (\Throwable $e) {
             if ($conn->transactionLevel() > 0) {
@@ -348,7 +350,7 @@ class Reserva
     }
 
     // Al salir: se cobra lo que falta y se suman los puntos de la estadia
-    private function cerrarEstadia(\Illuminate\Database\Connection $conn, array $reserva): void
+    private function cerrarEstadia(array $reserva, int $usuarioId): void
     {
         if ($reserva["saldo_pendiente"] > 0) {
             $this->pagoRepo->insertar([
@@ -357,6 +359,7 @@ class Reserva
                 "monto" => $reserva["saldo_pendiente"],
                 "metodo" => "efectivo",
                 "estado" => "aprobado",
+                "usuario_id" => $usuarioId,
                 "fecha_pago" => date("Y-m-d H:i:s"),
             ]);
         }

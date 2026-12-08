@@ -47,6 +47,7 @@
                 @if ($r->planPension !== "Solo alojamiento") · {{ $r->planPension }}@endif
             </div>
             <div class="small my-2"><i class="bi bi-calendar3"></i> {{ fechaLarga($r->fechaIngreso) }} → {{ fechaLarga($r->fechaSalida) }}</div>
+            <div class="small text-muted"><x-personal-reserva :reserva="$r" /></div>
             <div class="d-flex justify-content-between align-items-center"><x-estado-pago :reserva="$r" /><span><x-acciones-reserva :reserva="$r" /></span></div>
         </article>
     @endforeach
@@ -57,7 +58,7 @@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Huésped</th><th>Habitación</th><th>Ingreso</th><th>Salida</th><th>Estado</th><th>Pago</th><th class="text-end">Total</th><th>Acciones</th></tr>
+                <tr><th>Huésped</th><th>Habitación</th><th>Ingreso</th><th>Salida</th><th>Estado</th><th>Pago</th><th class="text-end">Total</th><th>Personal</th><th>Acciones</th></tr>
             </thead>
             <tbody>
                 @foreach ($reservas as $r)
@@ -72,6 +73,7 @@
                         <td><span class="pill pill-{{ $r->estado }}">{{ $estados[$r->estado] ?? $r->estado }}</span></td>
                         <td><x-estado-pago :reserva="$r" /></td>
                         <td class="text-end">{{ soles($r->montoTotal) }}</td>
+                        <td class="small text-muted"><x-personal-reserva :reserva="$r" /></td>
                         <td><x-acciones-reserva :reserva="$r" /></td>
                     </tr>
                 @endforeach

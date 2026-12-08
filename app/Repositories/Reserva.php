@@ -45,12 +45,15 @@ class Reserva extends Dao
             ->join('habitacion as hab', 'hab.id', '=', 'v.habitacion_id')
             ->join('tipo_habitacion as t', 't.id', '=', 'hab.tipo_id')
             ->join('plan_pension as pp', 'pp.id', '=', 'v.plan_pension_id')
+            ->leftJoin('usuario as entrada', 'entrada.id', '=', 'r.usuario_checkin_id')
+            ->leftJoin('usuario as salida', 'salida.id', '=', 'r.usuario_checkout_id')
             ->select(
                 'v.id', 'v.codigo',
                 'hu.nombre_completo as huesped', 'hu.numero_documento',
                 'hab.numero as habitacion', 'pp.nombre as plan_pension',
                 'v.fecha_ingreso', 'v.fecha_salida', 'v.noches',
-                'v.monto_total', 'v.monto_pagado', 'v.saldo_pendiente', 'v.modalidad_pago', 'v.estado'
+                'v.monto_total', 'v.monto_pagado', 'v.saldo_pendiente', 'v.modalidad_pago', 'v.estado',
+                'entrada.nombres as usuario_checkin', 'salida.nombres as usuario_checkout', 'r.checkin_at', 'r.checkout_at'
             )
             ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
             ->when($buscar !== "", fn($q) => $q->where(
@@ -146,9 +149,25 @@ class Reserva extends Dao
         return $fila ? (array) $fila : null;
     }
 
-    public function actualizarAsignacion(int $id,int $habitacionId,string $observaciones): bool { return \App\Models\Reserva::whereKey($id)->update(['habitacion_id'=>$habitacionId,'observaciones'=>$observaciones ?: null]) > 0; }
+    public function registrarEntrada(int $id, int $habitacionId, string $observaciones, int $usuarioId): void
+    {
+        \App\Models\Reserva::whereKey($id)->update([
+            'habitacion_id' => $habitacionId,
+            'observaciones' => $observaciones ?: null,
+            'estado' => 'checkin',
+            'usuario_checkin_id' => $usuarioId,
+            'checkin_at' => now(),
+        ]);
+    }
 
-    public function cambiarEstado(int $id,string $estado): bool { return \App\Models\Reserva::whereKey($id)->update(['estado'=>$estado]) > 0; }
+    public function registrarSalida(int $id, int $usuarioId): void
+    {
+        \App\Models\Reserva::whereKey($id)->update([
+            'estado' => 'checkout',
+            'usuario_checkout_id' => $usuarioId,
+            'checkout_at' => now(),
+        ]);
+    }
 
     // "No llegó": el huesped tenia hasta su propia fecha de salida para presentarse (pudo llegar
     // tarde dentro de su estadia). Si ese plazo ya paso y nunca hizo check-in, se cierra sola la
