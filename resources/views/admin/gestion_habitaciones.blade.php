@@ -16,7 +16,11 @@
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label requerido" for="piso">Piso</label>
-            <input class="form-control @error('piso') is-invalid @enderror" type="number" id="piso" name="piso" min="1" max="10" value="{{ old("piso", $editar->piso ?? 1) }}" required>
+            <select class="form-select @error('piso') is-invalid @enderror" id="piso" name="piso" required>
+                @foreach ($hotel['pisos'] as $piso)
+                    <option value="{{ $piso }}" @selected((string) old('piso', $editar->piso ?? $hotel['pisos'][0]) === (string) $piso)>Piso {{ $piso }}</option>
+                @endforeach
+            </select>
             <x-error-campo campo="piso" :dinamico="false" />
         </div>
         <div class="col-12 col-md-4">

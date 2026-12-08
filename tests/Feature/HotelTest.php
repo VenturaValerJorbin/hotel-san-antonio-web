@@ -159,6 +159,7 @@ class HotelTest extends TestCase
         $this->post('/reservas',$this->datos(['fecha_ingreso'=>'invalida','beneficios'=>'texto']))
             ->assertSessionHasErrors(['fecha_ingreso','beneficios']);
         $this->post('/reservas',$this->datos(['acepta'=>'no']))->assertSessionHasErrors('acepta');
+        $this->post('/reservas',$this->datos(['piso'=>8]))->assertSessionHasErrors('piso');
         $this->post('/reservas',$this->datos(['fecha_salida'=>date('Y-m-d',strtotime('+31 days'))]))->assertSessionHasErrors('fecha_salida');
         $this->assertEquals($before,Reserva::count());
         $this->assertFalse(Huesped::where('numero_documento','76543210')->exists());
@@ -294,11 +295,15 @@ class HotelTest extends TestCase
     public function test_superadmin_can_create_and_edit_rooms_with_the_same_permission_as_the_panel(): void
     {
         $this->actingAs($this->personal('superadministrador'));
-        $this->get('/admin/habitaciones')->assertOk();
+        $this->get('/admin/habitaciones')->assertOk()->assertSee('Piso 3')->assertDontSee('Piso 4');
         $datos = [
             'numero' => 'T997', 'piso' => 1, 'tipo_id' => $this->tipoEjecutiva(),
             'estado' => 'disponible', 'descripcion' => 'Habitación de prueba',
         ];
+
+        $this->post('/admin/habitaciones', array_replace($datos, ['piso' => 8]))
+            ->assertSessionHasErrors('piso');
+        $this->assertDatabaseMissing('habitacion', ['numero' => 'T997']);
 
         $this->post('/admin/habitaciones', $datos)->assertSessionHas('flash.ok', true);
         $habitacion = Habitacion::where('numero', 'T997')->sole();
