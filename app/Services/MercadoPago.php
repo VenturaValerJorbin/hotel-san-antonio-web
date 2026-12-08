@@ -35,13 +35,16 @@ class MercadoPago
             'external_reference' => $referencia,
             'total_amount' => $monto,
             'items' => [['title' => 'Reserva Hotel San Antonio', 'quantity' => 1, 'unit_price' => $monto]],
-            'config' => ['online' => [
-                'success_url' => $retorno,
-                'failure_url' => $retorno,
-                'pending_url' => $retorno,
-                'auto_return' => 'all',
-                'retries' => ['allowed' => false],
-            ]],
+            'config' => [
+                'online' => [
+                    'success_url' => $retorno,
+                    'failure_url' => $retorno,
+                    'pending_url' => $retorno,
+                    'auto_return' => 'all',
+                    'retries' => ['allowed' => false],
+                ],
+                'payment_method' => ['max_installments' => 1],
+            ],
         ])->throw()->json();
 
         if (!is_array($orden) || !self::esOrdenDePrueba($orden['id'] ?? null)

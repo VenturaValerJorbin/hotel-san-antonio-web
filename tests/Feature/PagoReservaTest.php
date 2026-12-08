@@ -98,6 +98,7 @@ class PagoReservaTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && $r->hasHeader('X-Idempotency-Key', $pago->mp_referencia)
             && $r['total_amount'] === $pago->monto
+            && $r['config']['payment_method']['max_installments'] === 1
             && $r['config']['online']['success_url'] === 'https://hotel.test'.$ruta);
 
         $this->get($ruta)->assertOk()->assertSee('Pago aprobado')->assertDontSee('70000001');
