@@ -148,8 +148,9 @@ class Reserva
             \App\Models\TipoHabitacion::whereKey($d['tipo_id'])->lockForUpdate()->first();
             $tipo = $this->tipoHabitacionRepo->obtener($d["tipo_id"])
                 ?? throw new \DomainException("El tipo de habitacion no existe.");
+            $nombreTipo = $tipo["nombre_publico"] ?? $tipo["nombre"];
             if ($d["num_huespedes"] > $tipo["capacidad"]) {
-                throw new \DomainException("La habitacion {$tipo['nombre']} admite hasta {$tipo['capacidad']} persona(s).");
+                throw new \DomainException("La habitacion {$nombreTipo} admite hasta {$tipo['capacidad']} persona(s).");
             }
 
             // Piso de preferencia (0 = sin preferencia). Si se pide un piso y no hay libre, se avisa en vez de asignar otro.
@@ -157,8 +158,8 @@ class Reserva
             $habitacion = $this->reservaRepo->habitacionLibre($tipo["id"], $d["fecha_ingreso"], $d["fecha_salida"], $piso)
                 ?? throw new \DomainException(
                     $piso > 0
-                        ? "No hay habitaciones {$tipo['nombre']} libres en el piso $piso en esas fechas. Elige otro piso o \"Sin preferencia\"."
-                        : "No hay habitaciones {$tipo['nombre']} disponibles en esas fechas."
+                        ? "No hay habitaciones {$nombreTipo} libres en el piso $piso en esas fechas. Elige otro piso o \"Sin preferencia\"."
+                        : "No hay habitaciones {$nombreTipo} disponibles en esas fechas."
                 );
 
             $plan = $this->planPensionRepo->obtener((int) $d["plan_pension_id"])
@@ -201,6 +202,7 @@ class Reserva
                 "codigo" => $codigo,
                 "huesped_id" => $huespedId,
                 "habitacion_id" => $habitacion["id"],
+                "tipo_habitacion_nombre" => $nombreTipo,
                 "fecha_ingreso" => $d["fecha_ingreso"],
                 "fecha_salida" => $d["fecha_salida"],
                 "num_huespedes" => $d["num_huespedes"],

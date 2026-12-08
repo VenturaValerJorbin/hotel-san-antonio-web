@@ -65,16 +65,18 @@ class Reserva extends Dao
 
         return DB::table('vista_reserva as v')
             ->join('huesped as hu', 'hu.id', '=', 'v.huesped_id')
+            ->join('reserva as r', 'r.id', '=', 'v.id')
             ->join('habitacion as hab', 'hab.id', '=', 'v.habitacion_id')
             ->join('tipo_habitacion as t', 't.id', '=', 'hab.tipo_id')
             ->join('plan_pension as pp', 'pp.id', '=', 'v.plan_pension_id')
             ->select(
                 'v.id', 'v.codigo',
                 'hu.nombre_completo as huesped', 'hu.numero_documento',
-                'hab.numero as habitacion', 't.nombre as tipo', 'pp.nombre as plan_pension',
+                'hab.numero as habitacion', 'pp.nombre as plan_pension',
                 'v.fecha_ingreso', 'v.fecha_salida', 'v.noches',
                 'v.monto_total', 'v.monto_pagado', 'v.saldo_pendiente', 'v.modalidad_pago', 'v.estado'
             )
+            ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
             ->when($buscar !== "", fn($q) => $q->where(
                 fn($q2) => $q2->where('hu.nombre_completo', 'like', "%$buscar%")
                                ->orWhere('hu.numero_documento', 'like', "%$buscar%")
@@ -124,6 +126,7 @@ class Reserva extends Dao
     public function detalle(int $id): ?array
     {
         $fila = DB::table('vista_reserva as v')
+            ->join('reserva as r', 'r.id', '=', 'v.id')
             ->join('huesped as hu', 'hu.id', '=', 'v.huesped_id')
             ->join('habitacion as hab', 'hab.id', '=', 'v.habitacion_id')
             ->join('tipo_habitacion as t', 't.id', '=', 'hab.tipo_id')
@@ -131,8 +134,9 @@ class Reserva extends Dao
             ->select(
                 'v.*',
                 'hu.nombre_completo', 'hu.tipo_documento', 'hu.numero_documento', 'hu.telefono', 'hu.correo',
-                'hab.numero as habitacion', 'hab.tipo_id', 't.nombre as tipo', 'pp.nombre as plan_pension'
+                'hab.numero as habitacion', 'hab.tipo_id', 'pp.nombre as plan_pension'
             )
+            ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
             ->where('v.id', $id)
             ->first();
         return $fila ? (array) $fila : null;
@@ -143,6 +147,7 @@ class Reserva extends Dao
     public function porCodigoYDocumento(string $codigo, string $numeroDocumento): ?array
     {
         $fila = DB::table('vista_reserva as v')
+            ->join('reserva as r', 'r.id', '=', 'v.id')
             ->join('huesped as hu', 'hu.id', '=', 'v.huesped_id')
             ->join('habitacion as hab', 'hab.id', '=', 'v.habitacion_id')
             ->join('tipo_habitacion as t', 't.id', '=', 'hab.tipo_id')
@@ -150,8 +155,9 @@ class Reserva extends Dao
             ->select(
                 'v.*',
                 'hu.nombre_completo', 'hu.tipo_documento', 'hu.numero_documento', 'hu.telefono', 'hu.correo',
-                'hab.numero as habitacion', 'hab.piso', 't.nombre as tipo', 'pp.nombre as plan_pension'
+                'hab.numero as habitacion', 'hab.piso', 'pp.nombre as plan_pension'
             )
+            ->selectRaw('COALESCE(r.tipo_habitacion_nombre, t.nombre_publico, t.nombre) as tipo')
             ->where('v.codigo', $codigo)
             ->where('hu.numero_documento', $numeroDocumento)
             ->first();
