@@ -76,7 +76,7 @@
                     </div>
                     <div class="sa-nivel-puntos mt-2">{{ (int) $r["puntos_requeridos"] }} <small>puntos</small></div>
                     <h3 class="h6 mt-1">{{ $r["nombre"] }}</h3>
-                    <p class="small text-muted">{{ $r["descripcion"] }}</p>
+                    <p class="small text-muted">{{ $r["tipo"] === "pago_fraccionado" ? "Paga una parte al reservar y el saldo al finalizar la estadía." : $r["descripcion"] }}</p>
                     <p class="small mt-auto mb-0">
                         <i class="bi bi-info-circle text-danger"></i>
                         {{ (!(int) $r["consume_puntos"]) ? "No gasta tus puntos." : "Descuenta " . (int) $r["puntos_requeridos"] . " puntos de tu saldo." }}
@@ -96,7 +96,7 @@
                 <li>Los puntos se suman al registrar tu salida de una estadía completada.</li>
                 <li>Tu saldo se valida con tu DNI o pasaporte al momento de reservar; no necesitas crear una cuenta.</li>
                 @if ($fraccionado)
-                    <li>Con {{ (int) $fraccionado["puntos_requeridos"] }} puntos pagas solo el {{ (float) $fraccionado["valor"] }} % al reservar y el resto al llegar al hotel. Este beneficio se mantiene mientras conserves esos puntos.</li>
+                    <li>Con {{ (int) $fraccionado["puntos_requeridos"] }} puntos pagas solo el {{ (float) $fraccionado["valor"] }} % al reservar y el resto al finalizar la estadía. Este beneficio se mantiene mientras conserves esos puntos.</li>
                 @endif
                 <li>Todos los beneficios son permanentes: si ya tienes los puntos, se aplican solos en cada reserva, sin gastar tu saldo.</li>
                 <li>El pago realizado no es reembolsable, según nuestros <a href="{{ url("terminos") }}">términos y condiciones</a>.</li>

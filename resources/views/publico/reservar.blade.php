@@ -109,7 +109,7 @@
                             @if ($beneficio)
                                 <option value="fraccionado" data-puntos-requeridos="{{ (int) $beneficio["puntos_requeridos"] }}"
                                     {{ $modalidad === "fraccionado" ? "selected" : "" }} disabled>
-                                    Pagar el {{ $porcentaje }} % ahora y el resto al llegar (huéspedes frecuentes)
+                                    Pagar el {{ $porcentaje }} % ahora y el resto al finalizar la estadía (huéspedes frecuentes)
                                 </option>
                             @endif
                         </select>
@@ -185,7 +185,7 @@
                         <div class="d-flex justify-content-between"><span id="r_ahora_txt">Pagas ahora (100 %)</span><strong id="r_ahora">S/ 0.00</strong></div>
                     </div>
                     <div class="sa-caja-crema d-flex justify-content-between mb-3">
-                        <span>Saldo pendiente (al llegar)</span><strong id="r_saldo">S/ 0.00</strong>
+                        <span>Saldo pendiente al finalizar la estadía</span><strong id="r_saldo">S/ 0.00</strong>
                     </div>
                     <button class="btn-sa w-100" type="submit">Confirmar reserva <i class="bi bi-arrow-right"></i></button>
                     <p class="text-center small text-muted mt-2 mb-0"><i class="bi bi-lock"></i> Tus datos están protegidos y son confidenciales.</p>

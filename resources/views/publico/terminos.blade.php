@@ -14,7 +14,7 @@
 
             <h2 class="h5 mt-4">2. Pagos</h2>
             <p>El pago se realiza en línea. Como regla general, se paga el 100 % del monto de la estadía al reservar.</p>
-            <p>Los huéspedes frecuentes que reúnen los puntos requeridos por nuestro programa pueden pagar solo una parte al reservar (el porcentaje y los puntos necesarios se muestran en el formulario de reserva) y el saldo restante al llegar al hotel.</p>
+            <p>Los huéspedes frecuentes que reúnen los puntos requeridos por nuestro programa pueden pagar solo una parte al reservar (el porcentaje y los puntos necesarios se muestran en el formulario de reserva) y el saldo restante al finalizar la estadía.</p>
             <p>Medios de pago aceptados: Yape, tarjeta Visa y transferencia bancaria.</p>
 
             <h2 class="h5 mt-4">3. Cancelaciones y reembolsos</h2>

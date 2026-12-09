@@ -65,7 +65,7 @@
                 @endif
                 <dt class="col-6 fw-normal text-muted">Total de la reserva</dt><dd class="col-6 text-end fw-bold">{{ soles($reserva["monto_total"]) }}</dd>
                 <dt class="col-6 fw-normal text-muted">Pagado</dt><dd class="col-6 text-end">{{ soles($reserva["monto_pagado"]) }}</dd>
-                <dt class="col-6 fw-normal text-muted">Saldo pendiente (al llegar)</dt><dd class="col-6 text-end">{{ soles($reserva["saldo_pendiente"]) }}</dd>
+                <dt class="col-6 fw-normal text-muted">Saldo pendiente al finalizar la estadía</dt><dd class="col-6 text-end">{{ soles($reserva["saldo_pendiente"]) }}</dd>
             </dl>
             @foreach ($reserva["pagos"] as $p)
                 <p class="small text-muted mb-1">
