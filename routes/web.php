@@ -9,7 +9,17 @@ foreach (['nosotros','ubicacion','recomendaciones','restaurante','terminos','pri
 Route::get('/habitaciones',[HabitacionController::class,'habitaciones'])->name('habitaciones');
 Route::get('/habitacion',[HabitacionController::class,'habitacion'])->name('habitacion');
 Route::get('/reservar',[ReservaController::class,'reservar'])->name('reservar');
-Route::get('/comprobante',[ReservaController::class,'comprobante'])->name('comprobante');
+Route::get('/comprobante', [\App\Http\Controllers\ComprobanteController::class, 'formulario'])->name('comprobante');
+Route::post('/comprobante', [\App\Http\Controllers\ComprobanteController::class, 'buscar'])->name('comprobante.buscar');
+Route::get('/comprobante/ver', [\App\Http\Controllers\ComprobanteController::class, 'mostrar'])->name('comprobante.ver');
+Route::post('/pagos/mercado-pago/webhook', [\App\Http\Controllers\PagoReservaController::class, 'notificar'])
+    ->name('pagos.mercado-pago.webhook');
+Route::get('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'estado'])
+    ->whereUuid('referencia')->middleware('throttle:15,1')->name('pagos.mercado-pago.estado');
+Route::post('/pagos/mercado-pago/{referencia}', [\App\Http\Controllers\PagoReservaController::class, 'iniciar'])
+    ->whereUuid('referencia')->middleware('throttle:10,1')->name('pagos.mercado-pago.iniciar');
+Route::post('/pagos/mercado-pago/{referencia}/comprobante', [\App\Http\Controllers\PagoReservaController::class, 'comprobante'])
+    ->whereUuid('referencia')->middleware('throttle:10,1')->name('pagos.mercado-pago.comprobante');
 Route::get('/contacto',[ContactoController::class,'contacto'])->name('contacto');
 Route::get('/puntos',[PuntosController::class,'puntos'])->name('puntos');
 Route::get('/consultar-puntos',[PuntosController::class,'consultar'])->middleware('throttle:15,1')->name('puntos.consultar');
@@ -27,11 +37,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
     Route::get('/api/perfil/{usuario}', [\App\Http\Controllers\Api\PerfilController::class, 'show'])->name('api.perfil.show');
     Route::get('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'show'])->name('perfil');
     Route::patch('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'updateNombre'])->name('perfil.nombre.update');
-    Route::patch('/mi-perfil', [\App\Http\Controllers\MiPerfilController::class, 'updateNombre'])->name('perfil.nombre.update');
     Route::get('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'foto'])->name('perfil.foto');
     Route::post('/mi-perfil/foto', [\App\Http\Controllers\MiPerfilController::class, 'updateFoto'])->name('perfil.foto.update');
     Route::get('/reservas', [ReservaController::class, 'reservas'])->middleware('can:reservas.ver')->name('reservas');
     Route::get('/checkin', [ReservaController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin');
+    Route::post('/checkin/{reserva}/dni', [ReservaController::class, 'consultarDni'])
+        ->whereNumber('reserva')->middleware(['can:reservas.checkin', 'throttle:5,1,checkin-dni:'])->name('checkin.dni');
     Route::get('/disponibilidad', [ReservaController::class, 'disponibilidad'])->middleware('can:disponibilidad.ver')->name('disponibilidad');
     Route::get('/mensajes', [ContactoController::class, 'mensajes'])->middleware('can:mensajes.gestionar')->name('mensajes');
     Route::post('/checkin', [OperacionController::class, 'checkin'])->middleware('can:reservas.checkin')->name('checkin.store');
@@ -40,6 +51,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','sesion.vigente','rol
 
     Route::middleware(['rol:superadministrador,administrador', 'can:usuarios.gestionar'])->group(function () {
         Route::resource('usuarios', \App\Http\Controllers\UsuarioController::class)->except(['show', 'destroy']);
+        // La API de usuarios comparte la sesión y los permisos del panel administrativo.
         Route::get('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'index'])->name('api.usuarios.index');
         Route::get('/api/usuarios/{usuario}', [\App\Http\Controllers\Api\UsuarioController::class, 'show'])->name('api.usuarios.show');
         Route::post('/api/usuarios', [\App\Http\Controllers\Api\UsuarioController::class, 'store'])->name('api.usuarios.store');

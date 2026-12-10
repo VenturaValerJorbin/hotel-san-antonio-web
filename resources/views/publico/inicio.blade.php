@@ -35,7 +35,7 @@
                 <select class="form-select" id="tipo" name="tipo">
                     <option value="">Todas las habitaciones</option>
                     @foreach ($tipos as $t)
-                        <option value="{{ $t->id }}">{{ $t->nombre }}</option>
+                        <option value="{{ $t->id }}">{{ $t->nombre }} · {{ $t->descripcion }} · {{ soles($t->precioNoche) }}</option>
                     @endforeach
                 </select>
             </div>

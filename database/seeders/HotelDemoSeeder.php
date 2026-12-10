@@ -17,6 +17,7 @@ class HotelDemoSeeder extends Seeder
             foreach (preg_split('/;\s*(?:\r?\n|$)/',$sql) as $statement) {
                 if (trim($statement)!=='') DB::unprepared($statement);
             }
+            $this->call(InventarioHabitacionesSeeder::class);
         });
     }
 }

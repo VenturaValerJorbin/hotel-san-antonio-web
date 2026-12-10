@@ -23,7 +23,7 @@
                                 @foreach ($tipos as $t)
                                     <option value="{{ $t->id }}" data-precio="{{ $t->precioNoche }}" data-nombre="{{ $t->nombre }}"
                                         data-pisos="{{ implode(",", $t->pisos) }}" {{ $tipoElegido === (string) $t->id ? "selected" : "" }}>
-                                        {{ $t->nombre }} · {{ $t->capacidad }} {{ $t->capacidad === 1 ? "persona" : "personas" }} · {{ soles($t->precioNoche) }} por noche
+                                        {{ $t->nombre }} · {{ $t->descripcion }} · {{ $t->capacidad }} {{ $t->capacidad === 1 ? "persona" : "personas" }} · {{ soles($t->precioNoche) }} por noche
                                     </option>
                                 @endforeach
                             </select>
@@ -64,12 +64,6 @@
                                 min="{{ date("Y-m-d", strtotime("+1 day")) }}" value="{{ $salida }}" required>
                             <x-error-campo campo="fecha_salida" />
                         </div>
-                        <div class="col-12">
-                            <label class="form-label requerido" for="nombre_completo">Nombre completo</label>
-                            <input class="form-control @error('nombre_completo') is-invalid @enderror" id="nombre_completo" name="nombre_completo" maxlength="160"
-                                placeholder="Ej. Juan Pérez García" value="{{ old("nombre_completo") }}" autocomplete="name" required>
-                            <x-error-campo campo="nombre_completo" />
-                        </div>
                         <div class="col-12 col-sm-4">
                             <label class="form-label requerido" for="tipo_documento">Tipo de documento</label>
                             <select class="form-select @error('tipo_documento') is-invalid @enderror" id="tipo_documento" name="tipo_documento" required>
@@ -83,6 +77,12 @@
                             <input class="form-control @error('numero_documento') is-invalid @enderror" id="numero_documento" name="numero_documento" maxlength="12"
                                 placeholder="Ej. 12345678" value="{{ old("numero_documento") }}" inputmode="text" required>
                             <x-error-campo campo="numero_documento" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label requerido" for="nombre_completo">Nombre completo</label>
+                            <input class="form-control @error('nombre_completo') is-invalid @enderror" id="nombre_completo" name="nombre_completo" maxlength="160"
+                                placeholder="Ej. Juan Pérez García" value="{{ old("nombre_completo") }}" autocomplete="name" required>
+                            <x-error-campo campo="nombre_completo" />
                         </div>
                         <div class="col-12 col-sm-6">
                             <label class="form-label requerido" for="telefono">Celular / WhatsApp</label>
@@ -109,7 +109,7 @@
                             @if ($beneficio)
                                 <option value="fraccionado" data-puntos-requeridos="{{ (int) $beneficio["puntos_requeridos"] }}"
                                     {{ $modalidad === "fraccionado" ? "selected" : "" }} disabled>
-                                    Pagar el {{ $porcentaje }} % ahora y el resto al llegar (huéspedes frecuentes)
+                                    Pagar el {{ $porcentaje }} % ahora y el resto al finalizar la estadía (huéspedes frecuentes)
                                 </option>
                             @endif
                         </select>
@@ -135,6 +135,10 @@
                         </div>
                     </div>
 
+                    @if (\App\Services\MercadoPago::habilitado())
+                        <input type="radio" name="metodo_pago" value="tarjeta" checked hidden>
+                        <p class="sa-caja-crema mb-2">Completa tu pago en Mercado Pago.</p>
+                    @else
                     <div class="row g-2 mb-1">
                         @foreach (["yape" => ["Yape", "bi-phone"], "tarjeta" => ["Tarjeta Visa", "bi-credit-card-2-front"], "transferencia" => ["Transferencia", "bi-bank"]] as $clave => [$texto, $icono])
                             <div class="col-12 col-md-4">
@@ -145,6 +149,7 @@
                             </div>
                         @endforeach
                     </div>
+                    @endif
                     <x-error-campo campo="metodo_pago" />
 
                     <div class="form-check mt-4">
@@ -180,7 +185,7 @@
                         <div class="d-flex justify-content-between"><span id="r_ahora_txt">Pagas ahora (100 %)</span><strong id="r_ahora">S/ 0.00</strong></div>
                     </div>
                     <div class="sa-caja-crema d-flex justify-content-between mb-3">
-                        <span>Saldo pendiente (al llegar)</span><strong id="r_saldo">S/ 0.00</strong>
+                        <span>Saldo pendiente al finalizar la estadía</span><strong id="r_saldo">S/ 0.00</strong>
                     </div>
                     <button class="btn-sa w-100" type="submit">Confirmar reserva <i class="bi bi-arrow-right"></i></button>
                     <p class="text-center small text-muted mt-2 mb-0"><i class="bi bi-lock"></i> Tus datos están protegidos y son confidenciales.</p>

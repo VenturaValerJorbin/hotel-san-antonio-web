@@ -1,34 +1,82 @@
 <?php
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
 require __DIR__.'/../vendor/autoload.php';
-$app=require __DIR__.'/../bootstrap/app.php';
+$app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-use Illuminate\Support\Facades\{DB,Artisan};
-try {
-    if (DB::connection()->getDatabaseName()!=='daw2_hotel_san_antonio') throw new RuntimeException('Base inesperada.');
-    if (!is_file(storage_path('backups/hotel-datos-antes-laravel.sql'))) throw new RuntimeException('Falta el respaldo SQL previo.');
-    $snapshot=function () {
-        $result=[];
-        foreach (DB::select("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'") as $table) {
-            $name=array_values((array)$table)[0];
-            if ($name==='migrations') continue;
-            if (!preg_match('/^\w+$/',$name)) throw new RuntimeException('Nombre de tabla inesperado.');
-            $rows=array_map(fn($r)=>json_encode($r,JSON_UNESCAPED_UNICODE),DB::select('SELECT * FROM `'.$name.'`'));
-            sort($rows);
-            $result[$name]=['filas'=>count($rows),'sha256'=>hash('sha256',implode("\n",$rows))];
+
+function snapshotHotel(): array
+{
+    $resultado = [];
+    foreach (DB::select("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'") as $tabla) {
+        $nombre = array_values((array) $tabla)[0];
+        if ($nombre === 'migrations') {
+            continue;
         }
-        ksort($result);
-        return $result;
-    };
-    $before=$snapshot();
-    $migration=require database_path('migrations/2026_10_14_000001_adopt_hotel_schema.php');
-    $migration->up(); // Preflight y adopción, sin cambiar tablas existentes.
-    $status=Artisan::call('migrate',['--force'=>true]);
-    echo Artisan::output();
-    if ($status) exit($status);
-    $after=$snapshot();
-    file_put_contents(storage_path('qa/conservacion-datos.json'),json_encode(['antes'=>$before,'despues'=>$after,'identicos'=>$before===$after],JSON_PRETTY_PRINT));
-    if ($before!==$after) throw new RuntimeException('La comparación de registros no coincide. Revisar informe.');
-    echo count($before).' tablas verificadas: todos los registros originales permanecen idénticos.'.PHP_EOL;
-} catch (Throwable $e) {
-    fwrite(STDERR,$e->getMessage().PHP_EOL); exit(1);
+        if (!preg_match('/^\w+$/', $nombre)) {
+            throw new RuntimeException('Nombre de tabla inesperado.');
+        }
+
+        $filas = array_map(
+            fn ($fila) => json_encode($fila, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            DB::select('SELECT * FROM `'.$nombre.'`')
+        );
+        sort($filas, SORT_STRING);
+        $resultado[$nombre] = ['filas' => count($filas), 'sha256' => hash('sha256', implode("\n", $filas))];
+    }
+
+    ksort($resultado);
+    return $resultado;
+}
+
+try {
+    if (DB::connection()->getDatabaseName() !== 'daw2_hotel_san_antonio' || !Schema::hasTable('reserva')) {
+        throw new RuntimeException('La adopción requiere una base existente del Hotel San Antonio.');
+    }
+    if (!is_file(storage_path('backups/hotel-datos-antes-laravel.sql'))) {
+        throw new RuntimeException('Falta el respaldo SQL previo.');
+    }
+
+    $archivo = storage_path('qa/conservacion-datos.json');
+    $directorio = dirname($archivo);
+    if (!is_dir($directorio) && !mkdir($directorio, 0755, true) && !is_dir($directorio)) {
+        throw new RuntimeException('No se pudo crear el directorio del informe de adopción.');
+    }
+
+    $antes = snapshotHotel();
+    $adopcion = '2026_10_14_000001_adopt_hotel_schema';
+    $ruta = "database/migrations/$adopcion.php";
+
+    if (Schema::hasTable('migrations') && DB::table('migrations')->where('migration', $adopcion)->exists()) {
+        (require base_path($ruta))->up();
+    } else {
+        $estado = Artisan::call('migrate', ['--path' => [$ruta], '--force' => true]);
+        echo Artisan::output();
+        if ($estado !== 0) {
+            exit($estado);
+        }
+    }
+
+    $despues = snapshotHotel();
+    $identicos = $antes === $despues;
+    $informe = json_encode([
+        'antes' => $antes,
+        'despues' => $despues,
+        'identicos' => $identicos,
+    ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+    if (file_put_contents($archivo, $informe) === false) {
+        throw new RuntimeException('No se pudo guardar el informe de adopción.');
+    }
+    if (!$identicos) {
+        throw new RuntimeException('Los datos cambiaron durante la adopción. Revisa el informe.');
+    }
+
+    echo count($antes)." tablas verificadas: la adopción conserva los registros.\n";
+    echo "Para aplicar actualizaciones del sistema, ejecuta php artisan migrate.\n";
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage().PHP_EOL);
+    exit(1);
 }

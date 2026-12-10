@@ -1,13 +1,25 @@
 <?php
 namespace App\Http\Requests;
+use App\Models\Usuario;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 // Valida el formulario de crear/editar un usuario del personal (login, rol, contraseña).
 class UsuarioRequest extends FormRequest
 {
-    // Permiso especifico (no solo rol): usa el sistema de Gate/permisos (Semana 10, RBAC).
-    public function authorize(): bool { return $this->user()?->can('usuarios.gestionar') ?? false; }
+    public function authorize(): bool
+    {
+        $actor = $this->user();
+        if (!$actor?->can('usuarios.gestionar')) {
+            return false;
+        }
+
+        $usuario = $this->route('usuario');
+
+        return $usuario === null
+            || ($usuario instanceof Usuario
+                && Usuario::gestionablesPor($actor)->whereKey($usuario->getKey())->exists());
+    }
 
     // Antes de validar: normaliza el correo (minusculas, sin espacios), para que dos
     // correos que solo difieren en mayusculas no se traten como distintos.
@@ -37,6 +49,10 @@ class UsuarioRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['correo.unique'=>'Ya existe una cuenta con ese correo.', 'password.confirmed'=>'Las contraseñas no coinciden.'];
+        return [
+            'correo.unique' => 'Ya existe una cuenta con ese correo.',
+            'rol_id.exists' => 'Selecciona un rol que puedas gestionar.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
+        ];
     }
 }

@@ -62,9 +62,18 @@ class UsuariosApiTest extends TestCase
     }
     public function test_json_detail_uses_model_binding_and_does_not_include_password_hash(): void
     {
-        $admin=$this->personal('administrador');
-        $this->actingAs($admin)->getJson('/admin/api/usuarios/'.$admin->id)->assertOk()
-            ->assertJsonPath('data.id', $admin->id)->assertDontSee($admin->clave);
+        $admin = $this->personal('administrador');
+        $otroAdmin = $this->personal('administrador');
+        $recepcion = $this->personal('recepcionista');
+        $super = $this->personal('superadministrador');
+
+        $this->actingAs($admin)->getJson('/admin/api/usuarios/'.$recepcion->id)->assertOk()
+            ->assertJsonPath('data.id', $recepcion->id)->assertDontSee($recepcion->clave);
+        $this->getJson('/admin/api/usuarios/'.$otroAdmin->id)->assertForbidden();
         $this->getJson('/admin/api/usuarios/999999999')->assertNotFound();
+
+        $this->actingAs($super)->getJson('/admin/api/usuarios/'.$otroAdmin->id)->assertOk()
+            ->assertJsonPath('data.id', $otroAdmin->id)->assertDontSee($otroAdmin->clave);
+        $this->getJson('/admin/api/usuarios/'.$super->id)->assertForbidden();
     }
 }

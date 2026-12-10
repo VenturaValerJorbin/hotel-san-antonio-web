@@ -7,7 +7,7 @@ Route::get('/views/publico/reservar.php', fn (\Illuminate\Http\Request $request)
 Route::get('/views/publico/restaurante.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/restaurante').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
 Route::get('/views/publico/puntos.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/puntos').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
 Route::get('/views/publico/consultar_puntos.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/consultar-puntos').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
-Route::get('/views/publico/comprobante.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/comprobante').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
+Route::get('/views/publico/comprobante.php', fn () => redirect()->route('comprobante'));
 Route::get('/views/publico/nosotros.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/nosotros').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
 Route::get('/views/publico/contacto.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/contacto').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
 Route::get('/views/publico/ubicacion.php', fn (\Illuminate\Http\Request $request) => redirect()->to(url('/ubicacion').($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));

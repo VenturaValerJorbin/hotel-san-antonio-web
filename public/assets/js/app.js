@@ -3,6 +3,61 @@
 (function () {
     "use strict";
 
+    document.querySelectorAll("[data-ver-contrasena]").forEach((boton) => {
+        const campo = document.getElementById(boton.getAttribute("aria-controls"));
+        if (!campo) return;
+
+        const icono = boton.querySelector("i");
+        boton.classList.remove("d-none");
+        boton.addEventListener("click", () => {
+            const mostrar = campo.type === "password";
+            campo.type = mostrar ? "text" : "password";
+            const etiqueta = mostrar ? "Ocultar contraseña" : "Mostrar contraseña";
+            boton.setAttribute("aria-label", etiqueta);
+            boton.title = etiqueta;
+            icono.classList.toggle("bi-eye", !mostrar);
+            icono.classList.toggle("bi-eye-slash", mostrar);
+        });
+    });
+
+    const botonDni = document.querySelector("[data-consulta-dni]");
+    if (botonDni) {
+        const resultado = document.getElementById(botonDni.getAttribute("aria-describedby"));
+        const csrf = botonDni.form.elements._token.value;
+        const erroresDni = {
+            401: "Tu sesión terminó. Vuelve a iniciar sesión.",
+            403: "No tienes permiso para consultar el DNI.",
+            404: "No se encontró un resultado para este DNI.",
+            419: "Tu sesión terminó. Vuelve a cargar el panel.",
+            422: "El DNI registrado no se puede consultar para este check-in.",
+            429: "Se alcanzó un límite de consultas. Revisa el saldo de créditos o vuelve a intentar más tarde."
+        };
+        const errorGeneral = "No se pudo consultar el DNI. Puedes continuar con la revisión del documento.";
+
+        botonDni.classList.remove("d-none");
+        botonDni.addEventListener("click", async () => {
+            botonDni.disabled = true;
+            resultado.textContent = "Consultando…";
+            try {
+                const respuesta = await fetch(botonDni.dataset.consultaDni, {
+                    method: "POST",
+                    headers: { Accept: "application/json", "X-CSRF-TOKEN": csrf }
+                });
+                if (!respuesta.ok) {
+                    resultado.textContent = erroresDni[respuesta.status] ?? errorGeneral;
+                    return;
+                }
+
+                const datos = await respuesta.json();
+                resultado.textContent = "Nombre devuelto por Factiliza: " + datos.nombre_completo;
+            } catch {
+                resultado.textContent = errorGeneral;
+            } finally {
+                botonDni.disabled = false;
+            }
+        });
+    }
+
     // ---- Mensaje flash del panel (ej. "Bienvenido, ..." al iniciar sesion, avisos de
     // CRUD): se muestra como ventana emergente (toast) en la esquina, en vez de un
     // texto fijo en la pagina. Ver partes/panel_cabecera.blade.php ----
@@ -175,14 +230,14 @@
                 const noches = (new Date(d.fecha_salida) - new Date(d.fecha_ingreso)) / 86400000;
                 return noches > 30 ? "La estadía máxima es de 30 noches." : null;
             },
-            nombre_completo: (d) => (/^[\p{L}][\p{L} '.-]{3,158}$/u.test(d.nombre_completo) && d.nombre_completo.includes(" "))
-                ? null : "Escribe tu nombre y apellido (solo letras).",
             tipo_documento: (d) => ["DNI", "PASAPORTE"].includes(d.tipo_documento) ? null : "Elige un tipo de documento.",
             numero_documento: (d) => {
                 if (d.tipo_documento === "DNI") return /^(?!(\d)\1{7}$)\d{8}$/.test(d.numero_documento) ? null : "Ingresa un DNI real de 8 dígitos.";
                 if (d.tipo_documento === "PASAPORTE") return /^(?=.*[A-Z])[A-Z0-9]{6,12}$/.test(d.numero_documento) ? null : "El pasaporte debe tener de 6 a 12 letras o números, con al menos una letra.";
                 return null; // el error de tipo_documento ya avisa
             },
+            nombre_completo: (d) => (/^[\p{L}][\p{L} '.-]{3,158}$/u.test(d.nombre_completo) && d.nombre_completo.includes(" "))
+                ? null : "Escribe tu nombre y apellido (solo letras).",
             telefono: (d) => /^\+?\d{7,15}$/.test(d.telefono) ? null : "Celular no válido (solo números, 7 a 15 dígitos).",
             correo: (d) => (!d.correo || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) ? null : "Ingresa un correo válido, o deja el campo vacío.",
             modalidad_pago: (d) => d.modalidad_pago ? null : "Elige cómo pagar.",
@@ -474,13 +529,14 @@
         });
     }
 
+    document.querySelectorAll("[data-imprimir]").forEach((boton) => {
+        boton.addEventListener("click", () => window.print());
+    });
+
     // ---- Boton "Copiar direccion" ----
     document.querySelectorAll("[data-copiar]").forEach((boton) => {
         boton.addEventListener("click", () => {
             navigator.clipboard?.writeText(boton.dataset.copiar).then(() => {
-    document.querySelectorAll('[data-imprimir]').forEach((boton) => {
-        boton.addEventListener('click', () => window.print());
-    });
                 const texto = boton.innerHTML;
                 boton.textContent = "¡Copiado!";
                 setTimeout(() => (boton.innerHTML = texto), 1500);

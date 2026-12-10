@@ -499,7 +499,7 @@ INSERT INTO producto (categoria_id, nombre, descripcion, precio) VALUES
 -- a un dia completo de pension); 300 suma 10% de descuento; 500 sube ese descuento a 15% (reemplaza
 -- al de 300, no se suman). Ver Bo\Reserva::descuentoPorBeneficios.
 INSERT INTO recompensa (nombre, descripcion, puntos_requeridos, noches_minimas, tipo, valor, producto_id, plan_pension_id, consume_puntos) VALUES
-('Pago fraccionado','Reserva pagando solo el 50 % ahora y el resto al llegar.',100,NULL,'pago_fraccionado',50,NULL,NULL,0),
+('Pago fraccionado','Paga una parte al reservar y el saldo al finalizar la estadía.',100,NULL,'pago_fraccionado',50,NULL,NULL,0),
 ('Desayuno de cortesía','Descuento fijo en tu reserva, equivalente a un desayuno, en cada estadía.',100,NULL,'producto',15.00,
     (SELECT id FROM producto WHERE nombre = 'Desayuno regional'),NULL,0),
 ('Pensión completa por un día','Descuento fijo en tu reserva, equivalente a un día de pensión completa, en cada estadía. Requiere una estadía de 2 noches o más.',150,2,'plan_pension',55.00,NULL,

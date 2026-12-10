@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->validateCsrfTokens(except: ['pagos/mercado-pago/webhook']);
         $middleware->prepend(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->alias(['rol' => \App\Http\Middleware\RequireRole::class, 'sesion.vigente' => \App\Http\Middleware\SessionVigente::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));

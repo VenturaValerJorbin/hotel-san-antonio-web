@@ -10,10 +10,11 @@ use Illuminate\Validation\ValidationException;
 
 class PermisoController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         return view('admin.permisos', [
             'roles' => Rol::with('permisos')->orderBy('id')->get(),
+            'rolesEditables' => $request->user()->rolesQuePuedeGestionar(),
             'permisos' => Permiso::orderBy('id')->get(),
             'titulo' => 'Permisos por rol',
             'activo' => 'permisos',
@@ -22,13 +23,7 @@ class PermisoController extends Controller
 
     public function update(Request $request, Rol $rol)
     {
-        $esSuperadministrador = $request->user()->rol?->nombre === 'superadministrador';
-
-        abort_unless(
-            $rol->nombre === 'recepcionista'
-                || ($esSuperadministrador && $rol->nombre === 'administrador'),
-            403
-        );
+        abort_unless(in_array($rol->nombre, $request->user()->rolesQuePuedeGestionar(), true), 403);
 
         $permitidos = array_keys(config('permisos.catalogo'));
 

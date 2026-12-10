@@ -22,7 +22,7 @@ class ReservaRequest extends FormRequest
     {
         return [
             'tipo_id'=>['required','integer',Rule::exists('tipo_habitacion','id')->where('activo',1)],
-            'piso'=>'nullable|integer|between:0,10',
+            'piso' => ['nullable', 'integer', Rule::in([0, ...config('hotel.pisos')])],
             'plan_pension_id'=>['required','integer',Rule::exists('plan_pension','id')->where('activo',1)],
             'fecha_ingreso'=>'required|date_format:Y-m-d|after_or_equal:today',
             'fecha_salida'=>'required|date_format:Y-m-d|after:fecha_ingreso',
@@ -32,7 +32,8 @@ class ReservaRequest extends FormRequest
             'telefono'=>['required','string','regex:/^\+?\d{7,15}$/'],
             'correo'=>'nullable|string|email|max:100',
             'modalidad_pago'=>'required|in:completo,fraccionado',
-            'metodo_pago'=>'required|in:tarjeta,yape,transferencia',
+            'metodo_pago'=>\App\Services\MercadoPago::habilitado()
+                ? 'nullable|in:tarjeta' : 'required|in:tarjeta,yape,transferencia',
             'beneficios'=>'sometimes|array|max:30',
             'beneficios.*'=>'integer|distinct|exists:recompensa,id',
             'acepta'=>'accepted',
@@ -55,6 +56,7 @@ class ReservaRequest extends FormRequest
     public function messages(): array
     {
         return ['required'=>'Completa este campo.','exists'=>'Selecciona una opción disponible.','regex'=>'Revisa el formato de este campo.',
+            'piso.in' => 'Selecciona uno de los pisos del hotel o Sin preferencia.',
             'fecha_ingreso.after_or_equal'=>'La llegada debe ser hoy o una fecha posterior.',
             'fecha_salida.after'=>'La salida debe ser posterior a la llegada.',
             'acepta.accepted'=>'Debes aceptar los términos y condiciones.'];

@@ -1,5 +1,8 @@
 <?php
 namespace App\Http\Controllers;
+use App\Models\Reserva as ReservaModelo;
+use App\Services\ConsultaDni;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 class ReservaController extends Controller
 {
@@ -36,34 +39,6 @@ class ReservaController extends Controller
         return view('publico.reservar', get_defined_vars());
     }
 
-    public function comprobante(Request $request, \App\Services\LimiteIntento $limiteIntentoService, \App\Services\Reserva $reservaService)
-    {
-        $request->validate(array_fill_keys(array_keys($request->query()), ['nullable','string','max:255']));
-        $antiguo = old();
-        $errores = collect(session('errors')?->getBag('default')->messages() ?? [])->map(fn($messages) => $messages[0])->all();
-
-        $titulo = "Comprobante de reserva";
-        $codigo = strtoupper(trim($request->query("codigo") ?? ""));
-        $documento = strtoupper(trim($request->query("numero_documento") ?? ""));
-        $buscado = $codigo !== "" || $documento !== "";
-        $limiteSuperado = false;
-        $reserva = null;
-        if ($buscado) {
-            // Sin esto, alguien podria probar miles de combinaciones de codigo+documento seguidas.
-            try {
-                $limiteIntentoService->verificar("comprobante", 10, 60, (string) $request->ip());
-                $reserva = $reservaService->buscarComprobante($codigo, $documento);
-            } catch (\DomainException $e) {
-                $limiteSuperado = true;
-            }
-        }
-        
-        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel",
-            "checkout" => "Finalizada", "cancelada" => "Cancelada", "no_show" => "No llegó"];
-        $metodos = ["yape" => "Yape", "tarjeta" => "Tarjeta Visa", "transferencia" => "Transferencia", "efectivo" => "Efectivo"];
-        return view('publico.comprobante', get_defined_vars());
-    }
-
     public function reservas(Request $request, \App\Services\Reserva $reservaService)
     {
         $request->validate(array_fill_keys(array_keys($request->query()), ['nullable','string','max:255']));
@@ -84,10 +59,8 @@ class ReservaController extends Controller
         $reservas = $bo->listar($filtros);
         $resumen = $bo->resumen();
         
-        // "pendiente" no se usa hoy (el pago es instantaneo, asi que toda reserva nace "confirmada"), pero
-        // se deja en el filtro para cuando se integre una pasarela real y el pago ya no sea inmediato.
-        // "cancelada" si se quita: el pago no es reembolsable, asi que no hay una accion de "cancelar".
-        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel", "checkout" => "Finalizada", "no_show" => "No llegó"];
+        $estados = ["pendiente" => "Pendiente", "confirmada" => "Confirmada", "checkin" => "En el hotel",
+            "checkout" => "Finalizada", "cancelada" => "Cancelada", "no_show" => "No llegó"];
 
         return view('admin.reservas', get_defined_vars());
     }
@@ -107,7 +80,26 @@ class ReservaController extends Controller
         $llegaAntesDeHoy = $r["fecha_ingreso"] > date("Y-m-d");
         $puedeIngresar = $r["estado"] === "confirmada" && !$llegaAntesDeHoy;
         $asignada = (int) ($antiguo["habitacion_id"] ?? $r["habitacion_id"]);
+        $puedeConsultarDni = $puedeIngresar && $r["fecha_salida"] >= date("Y-m-d") && $r["tipo_documento"] === 'DNI';
         return view('admin.checkin', get_defined_vars());
+    }
+
+    public function consultarDni(ReservaModelo $reserva, ConsultaDni $consulta): JsonResponse
+    {
+        $hoy = date('Y-m-d');
+        $huesped = $reserva->huesped;
+
+        abort_unless(
+            $reserva->estado === 'confirmada'
+                && $reserva->fecha_ingreso <= $hoy
+                && $reserva->fecha_salida >= $hoy
+                && $huesped?->tipo_documento === 'DNI'
+                && preg_match('/^[0-9]{8}$/D', $huesped->numero_documento ?? ''),
+            422,
+            'Solo se puede consultar el DNI registrado para un check-in vigente.'
+        );
+
+        return response()->json(['nombre_completo' => $consulta->consultar($huesped->numero_documento)]);
     }
 
     public function disponibilidad(Request $request, \App\Services\Reserva $reservaService)

@@ -2,6 +2,7 @@
 // Datos del hotel (los usan el pie de pagina, contacto, ubicacion y las paginas legales)
 return [
     "nombre" => "Hotel Turístico San Antonio",
+    "pisos" => [1, 2, 3],
     "direccion" => "Jr. Amazonas N.° 456, Bagua, Amazonas, Perú",
     "telefono" => "(041) 634485",
     "whatsapp" => "51914137531",

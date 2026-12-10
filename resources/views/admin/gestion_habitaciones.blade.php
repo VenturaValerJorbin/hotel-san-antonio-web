@@ -1,7 +1,13 @@
 @extends('layouts.panel')
 @section('contenido')
 
-<h1 class="h3 mb-3">Gestión de habitaciones</h1>
+<h1 class="h3 mb-2">Gestión de habitaciones</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="fw-semibold">{{ count($habitaciones) }} {{ count($habitaciones) === 1 ? 'habitación registrada' : 'habitaciones registradas' }}</span>
+    @foreach ($habitacionesPorPiso as $piso => $cantidad)
+        <span class="badge rounded-pill text-bg-light border">Piso {{ $piso }} · {{ $cantidad }}</span>
+    @endforeach
+</div>
 
 <section class="sa-card sa-card-cuerpo mb-4">
     <h2 class="h5">{{ $editar ? "Editar habitación " . $editar->numero : "Nueva habitación" }}</h2>
@@ -16,7 +22,11 @@
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label requerido" for="piso">Piso</label>
-            <input class="form-control @error('piso') is-invalid @enderror" type="number" id="piso" name="piso" min="1" max="10" value="{{ old("piso", $editar->piso ?? 1) }}" required>
+            <select class="form-select @error('piso') is-invalid @enderror" id="piso" name="piso" required>
+                @foreach ($hotel['pisos'] as $piso)
+                    <option value="{{ $piso }}" @selected((string) old('piso', $editar->piso ?? $hotel['pisos'][0]) === (string) $piso)>Piso {{ $piso }}</option>
+                @endforeach
+            </select>
             <x-error-campo campo="piso" :dinamico="false" />
         </div>
         <div class="col-12 col-md-4">
@@ -25,7 +35,7 @@
                 <option value="">Selecciona...</option>
                 @foreach ($tipos as $t)
                     <option value="{{ $t->id }}" {{ (string) old("tipo_id", $editar->tipoId ?? "") === (string) $t->id ? "selected" : "" }}>
-                        {{ $t->nombre }} ({{ soles($t->precioNoche) }})
+                        {{ $t->nombre }} · {{ $t->descripcion }} ({{ soles($t->precioNoche) }})
                     </option>
                 @endforeach
             </select>
@@ -55,13 +65,19 @@
 <div class="sa-card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Número</th><th>Piso</th><th>Tipo</th><th class="text-end">Precio / noche</th><th>Estado</th><th>Operaciones</th></tr></thead>
+            <thead><tr><th scope="col" class="text-center">N.º</th><th scope="col">Habitación</th><th>Piso</th><th>Tipo</th><th class="text-end">Precio / noche</th><th>Estado</th><th>Operaciones</th></tr></thead>
             <tbody>
-                @foreach ($habitaciones as $h)
+                @forelse ($habitaciones as $h)
                     <tr>
+                        <td class="text-center text-muted">{{ $loop->iteration }}</td>
                         <td class="fw-bold">{{ $h->numero }}</td>
                         <td>{{ $h->piso }}</td>
-                        <td>{{ $h->tipo }}</td>
+                        <td>
+                            {{ $h->tipo }}
+                            @if ($h->descripcion)
+                                <div class="small text-muted">{{ $h->descripcion }}</div>
+                            @endif
+                        </td>
                         <td class="text-end">{{ soles($h->precioNoche) }}</td>
                         <td>{{ $estados[$h->estado] ?? $h->estado }}</td>
                         <td>
@@ -75,7 +91,9 @@
                             </div>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr><td colspan="7" class="text-center text-muted py-4">No hay habitaciones registradas.</td></tr>
+                @endforelse
             </tbody>
         </table>
     </div>

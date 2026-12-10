@@ -1,13 +1,11 @@
 <?php
 // Solo crea la base aislada de pruebas; nunca apunta a la base del usuario.
 require __DIR__.'/../vendor/autoload.php';
+require __DIR__.'/test-database.php';
 try {
-$pdo=new PDO('mysql:host=127.0.0.1;port=3308;charset=utf8mb4','root', '',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-$pdo->exec('CREATE DATABASE IF NOT EXISTS hotel_san_antonio_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-$app=require __DIR__.'/../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-config(['database.connections.mysql.port'=>3308,'database.connections.mysql.database'=>'hotel_san_antonio_testing']);
-Illuminate\Support\Facades\DB::purge();
+$pdo = conectarServidorDePruebas();
+$pdo->exec('CREATE DATABASE IF NOT EXISTS '.HOTEL_TEST_DB_NAME.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+iniciarLaravelDePruebas(HOTEL_TEST_DB_NAME);
 $db=Illuminate\Support\Facades\DB::connection();
 // Recuperar únicamente la instalación de pruebas si falló un DDL antes de registrarse.
 if (Illuminate\Support\Facades\Schema::hasTable('pedido') && !Illuminate\Support\Facades\Schema::hasView('vista_pedido')) {

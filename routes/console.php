@@ -2,6 +2,7 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use App\Models\{Usuario, Rol};
 
@@ -80,3 +81,16 @@ if (!$creado) {
 $this->info('Usuario creado. Ya puede iniciar sesión.');
 return 0;
 })->purpose('Crear un usuario del personal sin reemplazar cuentas existentes');
+
+Artisan::command('hotel:conciliar-pagos', function (\App\Services\PagoReserva $pagos): int {
+    $errores = $pagos->conciliar();
+    if ($errores > 0) {
+        $this->warn("$errores pago(s) de prueba siguen pendientes de verificación.");
+        return 1;
+    }
+
+    return 0;
+})->purpose('Actualizar pagos de prueba, vencimientos y reembolsos de Mercado Pago');
+
+Schedule::command('hotel:conciliar-pagos')->everyFiveMinutes()->withoutOverlapping()
+    ->when(fn () => \App\Services\MercadoPago::habilitado());

@@ -14,7 +14,13 @@
     </div>
     <div class="mb-4">
         <label for="password" class="form-label">Contraseña</label>
-        <input id="password" name="password" type="password" class="form-control" required autocomplete="current-password">
+        <div class="input-group">
+            <input id="password" name="password" type="password" class="form-control" required autocomplete="current-password">
+            <button type="button" class="btn btn-outline-secondary d-none" data-ver-contrasena
+                    aria-controls="password" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+            </button>
+        </div>
         @error('password') <div class="text-danger small mt-2">{{ $message }}</div> @enderror
     </div>
     <button class="btn-sa w-100" type="submit">Ingresar</button>

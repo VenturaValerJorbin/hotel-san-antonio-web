@@ -1,4 +1,4 @@
-# Ejecuta PHPUnit contra la base hotel_san_antonio_testing del puerto 45327.
+# Ejecuta PHPUnit contra la base hotel_san_antonio_testing del puerto 3308.
 # Quita DB_URL y DB_PASSWORD solo en este proceso: Windows define valores ajenos a Laravel.
 $ErrorActionPreference = 'Stop'
 $php = 'C:\xampp\php\php.exe'

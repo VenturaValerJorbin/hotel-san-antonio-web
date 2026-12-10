@@ -3,7 +3,7 @@ namespace App\Repositories;
 use App\Models\Habitacion as Model;
 class Habitacion extends Dao
 {
-    private function query() { return Model::query()->join('tipo_habitacion as t','t.id','=','habitacion.tipo_id')->select('habitacion.*','t.nombre as tipo','t.precio_noche'); }
+    private function query() { return Model::query()->join('tipo_habitacion as t','t.id','=','habitacion.tipo_id')->select('habitacion.*', 't.precio_noche')->selectRaw('COALESCE(t.nombre_publico, t.nombre) as tipo'); }
     public function listar(): array { return $this->query()->orderBy('numero')->get()->toArray(); }
     public function obtener(int $id): ?array { return $this->query()->where('habitacion.id',$id)->first()?->toArray(); }
     public function insertar(array $d): int { return Model::create($d)->id; }

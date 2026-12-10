@@ -20,6 +20,10 @@
     </div>
 </section>
 
+@if ($puedeIngresar && !$r["libres"])
+    <p class="alert alert-warning">No hay habitaciones disponibles de la categoría contratada.</p>
+@endif
+
 <form action="{{ route('admin.checkin.store') }}" method="post" novalidate>
     @csrf
     <input type="hidden" name="id" value="{{ (int) $r["id"] }}">
@@ -28,8 +32,22 @@
         <div class="col-12 col-lg-4">
             <section class="sa-card sa-card-cuerpo h-100">
                 <h2 class="h5"><i class="bi bi-person text-danger"></i> Datos del huésped</h2>
-                <div class="mb-3"><label class="form-label">Nombre completo</label><input class="form-control" value="{{ $r["nombre_completo"] }}" readonly></div>
                 <div class="mb-3"><label class="form-label">{{ $r["tipo_documento"] }}</label><input class="form-control" value="{{ $r["numero_documento"] }}" readonly></div>
+                @if ($puedeConsultarDni)
+                    @if (filled(config('services.factiliza.token')))
+                        <div class="mb-3">
+                            <button type="button" class="btn-linea d-none"
+                                    data-consulta-dni="{{ route('admin.checkin.dni', $r['id']) }}"
+                                    aria-describedby="resultado-dni">
+                                <i class="bi bi-search" aria-hidden="true"></i> Consultar DNI
+                            </button>
+                            <p id="resultado-dni" class="small mt-2 mb-0" role="status"></p>
+                        </div>
+                    @else
+                        <p class="small text-muted">Consulta de DNI sin configurar.</p>
+                    @endif
+                @endif
+                <div class="mb-3"><label class="form-label">Nombre completo</label><input class="form-control" value="{{ $r["nombre_completo"] }}" readonly></div>
                 <div class="mb-3"><label class="form-label">Celular</label><input class="form-control" value="{{ $r["telefono"] }}" readonly></div>
                 <div><label class="form-label">Correo electrónico</label><input class="form-control" value="{{ $r["correo"] ?? "—" }}" readonly></div>
             </section>

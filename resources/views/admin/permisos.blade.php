@@ -14,9 +14,7 @@
 <div class="row g-4">
     @foreach ($roles as $rol)
         @php
-            $puedeEditar = $rol->nombre === 'recepcionista'
-                || ($rol->nombre === 'administrador'
-                    && auth()->user()->rol?->nombre === 'superadministrador');
+            $puedeEditar = in_array($rol->nombre, $rolesEditables, true);
         @endphp
 
         <div class="col-lg-6">

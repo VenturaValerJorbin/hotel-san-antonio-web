@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Str;
 use App\Repositories\Habitacion as HabitacionDAO;
 use App\Repositories\Huesped as HuespedDAO;
 use App\Repositories\MovimientoPuntos as MovimientoPuntosDAO;
@@ -45,11 +46,19 @@ class Reserva
     // sin necesidad de haber guardado nada mas (ni de crear una cuenta).
     public function buscarComprobante(string $codigo, string $numeroDocumento): ?array
     {
-        $reserva = $this->reservaRepo->porCodigoYDocumento($codigo, $numeroDocumento);
-        if (!$reserva) {
-            return null;
+        return $this->conPagos($this->reservaRepo->porCodigoYDocumento($codigo, $numeroDocumento));
+    }
+
+    public function comprobantePorId(int $id): ?array
+    {
+        return $this->conPagos($this->reservaRepo->comprobantePorId($id));
+    }
+
+    private function conPagos(?array $reserva): ?array
+    {
+        if ($reserva !== null) {
+            $reserva["pagos"] = $this->pagoRepo->listarPorReserva((int) $reserva["id"]);
         }
-        $reserva["pagos"] = $this->pagoRepo->listarPorReserva((int) $reserva["id"]);
         return $reserva;
     }
 
@@ -59,7 +68,10 @@ class Reserva
             fn($f) => new ReservaDTO(
                 $f["id"], $f["codigo"], $f["huesped"], $f["numero_documento"], $f["habitacion"], $f["tipo"],
                 $f["fecha_ingreso"], $f["fecha_salida"], $f["noches"], $f["monto_total"], $f["monto_pagado"],
-                $f["saldo_pendiente"], $f["modalidad_pago"], $f["estado"], $f["plan_pension"]
+                $f["saldo_pendiente"], $f["modalidad_pago"], $f["estado"], $f["plan_pension"],
+                $f["usuario_checkin"], $f["usuario_checkout"],
+                $f["checkin_at"] ? date('d/m/Y H:i', strtotime($f["checkin_at"])) : null,
+                $f["checkout_at"] ? date('d/m/Y H:i', strtotime($f["checkout_at"])) : null,
             ),
             $this->reservaRepo->listar($filtros)
         );
@@ -93,7 +105,7 @@ class Reserva
         if (!$reserva) {
             return null;
         }
-        $reserva["libres"] = $dao->habitacionesLibres(
+        $reserva["libres"] = $reserva["tipo_id"] === null ? [] : $dao->habitacionesLibres(
             (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
         );
         return $reserva;
@@ -106,21 +118,31 @@ class Reserva
         $fechas = array_map(fn($i) => date("Y-m-d", strtotime("$desde +$i day")), range(0, $dias - 1));
         $reservas = $this->reservaRepo->enRango($fechas[0], end($fechas));
 
+        $hoy = today()->toDateString();
+        $reservasPorHabitacion = collect($reservas)->groupBy('habitacion_id');
         $filas = [];
         foreach ($this->habitacionRepo->listar() as $hab) {
-            $celdas = array_map(function ($dia) use ($hab, $reservas) {
+            if (!$hab["activo"]) {
+                continue;
+            }
+            $reservasHabitacion = $reservasPorHabitacion->get($hab["id"], collect());
+            $ocupadaHoy = $hab["estado"] === "ocupada" || $reservasHabitacion->contains('estado', 'checkin');
+            $celdas = array_map(function ($dia) use ($hab, $reservasHabitacion, $ocupadaHoy, $hoy) {
                 if ($hab["estado"] === "mantenimiento") {
                     return "mantenimiento";
                 }
-                foreach ($reservas as $r) {
-                    if ($r["habitacion_id"] == $hab["id"] && $r["fecha_ingreso"] <= $dia && $dia < $r["fecha_salida"]) {
+                if ($dia === $hoy && $ocupadaHoy) {
+                    return "ocupada";
+                }
+                if ($dia === $hoy && $hab["estado"] === "limpieza") {
+                    return "limpieza";
+                }
+                foreach ($reservasHabitacion as $r) {
+                    if ($r["fecha_ingreso"] <= $dia && $dia < $r["fecha_salida"]) {
                         return $r["estado"] === "checkin" ? "ocupada" : "reservada";
                     }
                 }
-                // Sin reserva activa ese dia: si la habitacion sigue marcada "en limpieza"
-                // (recien liberada por un check-out), se muestra asi en vez de "disponible",
-                // para que recepcion no la ofrezca antes de que el personal confirme que ya se acondiciono.
-                return $hab["estado"] === "limpieza" ? "limpieza" : "disponible";
+                return "disponible";
             }, $fechas);
             $filas[] = ["numero" => $hab["numero"], "tipo" => $hab["tipo"], "celdas" => $celdas];
         }
@@ -133,6 +155,11 @@ class Reserva
     // Reserva completa: huesped + reserva + pago. Si algo falla, no se guarda nada (ACID).
     public function reservar(array $d): array
     {
+        $mercadoPago = MercadoPago::habilitado();
+        if ($mercadoPago && !app(MercadoPago::class)->disponible()) {
+            throw new \DomainException('El pago en línea no está disponible en este momento.');
+        }
+
         $this->liberarNoShow();
         $conn = $this->connection;
         try {
@@ -142,8 +169,9 @@ class Reserva
             \App\Models\TipoHabitacion::whereKey($d['tipo_id'])->lockForUpdate()->first();
             $tipo = $this->tipoHabitacionRepo->obtener($d["tipo_id"])
                 ?? throw new \DomainException("El tipo de habitacion no existe.");
+            $nombreTipo = $tipo["nombre_publico"] ?? $tipo["nombre"];
             if ($d["num_huespedes"] > $tipo["capacidad"]) {
-                throw new \DomainException("La habitacion {$tipo['nombre']} admite hasta {$tipo['capacidad']} persona(s).");
+                throw new \DomainException("La habitacion {$nombreTipo} admite hasta {$tipo['capacidad']} persona(s).");
             }
 
             // Piso de preferencia (0 = sin preferencia). Si se pide un piso y no hay libre, se avisa en vez de asignar otro.
@@ -151,8 +179,8 @@ class Reserva
             $habitacion = $this->reservaRepo->habitacionLibre($tipo["id"], $d["fecha_ingreso"], $d["fecha_salida"], $piso)
                 ?? throw new \DomainException(
                     $piso > 0
-                        ? "No hay habitaciones {$tipo['nombre']} libres en el piso $piso en esas fechas. Elige otro piso o \"Sin preferencia\"."
-                        : "No hay habitaciones {$tipo['nombre']} disponibles en esas fechas."
+                        ? "No hay habitaciones {$nombreTipo} libres en el piso $piso en esas fechas. Elige otro piso o \"Sin preferencia\"."
+                        : "No hay habitaciones {$nombreTipo} disponibles en esas fechas."
                 );
 
             $plan = $this->planPensionRepo->obtener((int) $d["plan_pension_id"])
@@ -184,12 +212,19 @@ class Reserva
             $totalConDescuento = round($total - $descuento, 2);
             $adelanto = $fraccionado ? $this->adelantoFraccionado($conn, $huespedId, $totalConDescuento) : $totalConDescuento;
 
+            if ($adelanto <= 0) {
+                throw new \DomainException('El importe del pago debe ser mayor que cero.');
+            }
+
+            $referencia = $mercadoPago ? (string) Str::uuid() : null;
             $reservaDao = $this->reservaRepo;
             $codigo = "SA" . strtoupper(bin2hex(random_bytes(4)));
             $reservaId = $reservaDao->insertar([
                 "codigo" => $codigo,
                 "huesped_id" => $huespedId,
                 "habitacion_id" => $habitacion["id"],
+                "tipo_habitacion_id" => $tipo["id"],
+                "tipo_habitacion_nombre" => $nombreTipo,
                 "fecha_ingreso" => $d["fecha_ingreso"],
                 "fecha_salida" => $d["fecha_salida"],
                 "num_huespedes" => $d["num_huespedes"],
@@ -199,24 +234,30 @@ class Reserva
                 "monto_descuento" => $descuento,
                 "monto_adelanto" => $adelanto,
                 "modalidad_pago" => $d["modalidad_pago"],
-                "estado" => "confirmada",
+                "estado" => $mercadoPago ? "pendiente" : "confirmada",
             ]);
 
-            // Pago online (simulado hasta integrar la pasarela real en la Unidad III)
-            $this->pagoRepo->insertar([
+            $pago = [
                 "reserva_id" => $reservaId,
                 "tipo" => $fraccionado ? "adelanto" : "total",
                 "monto" => $adelanto,
-                "metodo" => $d["metodo_pago"],
-                "estado" => "aprobado",
-                "pasarela" => "simulada",
-                "codigo_transaccion" => "SIM-" . strtoupper(bin2hex(random_bytes(4))),
-                "fecha_pago" => date("Y-m-d H:i:s"),
-            ]);
+                "metodo" => $mercadoPago ? "tarjeta" : $d["metodo_pago"],
+                "estado" => $mercadoPago ? "pendiente" : "aprobado",
+                "pasarela" => $mercadoPago ? PagoReserva::PASARELA : "simulada",
+                "codigo_transaccion" => $mercadoPago ? null : "SIM-" . strtoupper(bin2hex(random_bytes(4))),
+                "fecha_pago" => $mercadoPago ? null : now(),
+            ];
+            if ($mercadoPago) {
+                $pago["mp_referencia"] = $referencia;
+            }
+            $this->pagoRepo->insertar($pago);
 
             $conn->commit();
+            $pagado = $mercadoPago ? 0 : $adelanto;
             return [
-                "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $adelanto, "saldo" => round($totalConDescuento - $adelanto, 2),
+                "id" => $reservaId,
+                "codigo" => $codigo, "total" => $totalConDescuento, "pagado" => $pagado, "saldo" => round($totalConDescuento - $pagado, 2),
+                "mp_referencia" => $referencia,
                 "habitacion" => $habitacion["numero"], "piso" => (int) $habitacion["piso"],
             ];
         } catch (\Throwable $e) {
@@ -228,7 +269,7 @@ class Reserva
     }
 
     // Check-in: asigna la habitacion definitiva, guarda observaciones y ocupa la habitacion
-    public function registrarCheckin(int $id, int $habitacionId, string $observaciones): void
+    public function registrarCheckin(int $id, int $habitacionId, string $observaciones, int $usuarioId): void
     {
         $conn = $this->connection;
         try {
@@ -247,6 +288,9 @@ class Reserva
                 );
             }
 
+            if ($reserva["tipo_id"] === null) {
+                throw new \DomainException("No se pudo identificar la categoría contratada. Revisa la reserva antes del check-in.");
+            }
             $libres = $reservaDao->habitacionesLibres(
                 (int) $reserva["tipo_id"], $reserva["fecha_ingreso"], $reserva["fecha_salida"], $id
             );
@@ -254,9 +298,8 @@ class Reserva
                 throw new \DomainException("La habitacion elegida no esta disponible para esas fechas.");
             }
 
-            $reservaDao->actualizarAsignacion($id, $habitacionId, $observaciones);
             $this->habitacionRepo->cambiarEstado($habitacionId, "ocupada");
-            $reservaDao->cambiarEstado($id, "checkin");
+            $reservaDao->registrarEntrada($id, $habitacionId, $observaciones, $usuarioId);
             $conn->commit();
         } catch (\Throwable $e) {
             if ($conn->transactionLevel() > 0) {
@@ -267,7 +310,7 @@ class Reserva
     }
 
     // Check-out: cobra el saldo, suma los puntos de la estadia y deja la habitacion en limpieza
-    public function registrarCheckout(int $id): void
+    public function registrarCheckout(int $id, int $usuarioId): void
     {
         $conn = $this->connection;
         try {
@@ -279,9 +322,9 @@ class Reserva
                 throw new \DomainException("Solo se puede hacer check-out de una reserva con check-in.");
             }
 
-            $this->cerrarEstadia($conn, $reserva);
+            $this->cerrarEstadia($reserva, $usuarioId);
             $this->habitacionRepo->cambiarEstado((int) $reserva["habitacion_id"], "limpieza");
-            $reservaDao->cambiarEstado($id, "checkout");
+            $reservaDao->registrarSalida($id, $usuarioId);
             $conn->commit();
         } catch (\Throwable $e) {
             if ($conn->transactionLevel() > 0) {
@@ -316,7 +359,7 @@ class Reserva
     }
 
     // Al salir: se cobra lo que falta y se suman los puntos de la estadia
-    private function cerrarEstadia(\Illuminate\Database\Connection $conn, array $reserva): void
+    private function cerrarEstadia(array $reserva, int $usuarioId): void
     {
         if ($reserva["saldo_pendiente"] > 0) {
             $this->pagoRepo->insertar([
@@ -325,6 +368,7 @@ class Reserva
                 "monto" => $reserva["saldo_pendiente"],
                 "metodo" => "efectivo",
                 "estado" => "aprobado",
+                "usuario_id" => $usuarioId,
                 "fecha_pago" => date("Y-m-d H:i:s"),
             ]);
         }

@@ -15,19 +15,6 @@ INSERT INTO tipo_habitacion (id, nombre, descripcion, detalle, capacidad, precio
 
 
 
-INSERT INTO habitacion (numero, piso, tipo_id)
-SELECT h.numero, h.piso, t.id
-FROM (
-    SELECT '101' AS numero, 1 AS piso, 'Simple' AS tipo UNION ALL SELECT '102', 1, 'Ejecutiva' UNION ALL SELECT '103', 1, 'Ejecutiva'
-    UNION ALL SELECT '104', 1, 'Simple' UNION ALL SELECT '105', 1, 'Ejecutiva' UNION ALL SELECT '106', 1, 'Ejecutiva'
-    UNION ALL SELECT '201', 2, 'Matrimonial' UNION ALL SELECT '202', 2, 'Doble' UNION ALL SELECT '203', 2, 'Suite'
-    UNION ALL SELECT '204', 2, 'King' UNION ALL SELECT '205', 2, 'Matrimonial' UNION ALL SELECT '206', 2, 'Doble'
-    UNION ALL SELECT '301', 3, 'Simple' UNION ALL SELECT '302', 3, 'Ejecutiva' UNION ALL SELECT '303', 3, 'Matrimonial'
-    UNION ALL SELECT '304', 3, 'Doble' UNION ALL SELECT '305', 3, 'Suite'
-) h
-JOIN tipo_habitacion t ON t.nombre = h.tipo
-ORDER BY h.numero;
-
 INSERT INTO servicio (nombre, icono) VALUES
 ('Baño privado','bi-droplet'),('Aire acondicionado','bi-snow'),('TV','bi-tv'),('Armario','bi-door-closed'),
 ('Escritorio','bi-laptop'),('Wi-Fi gratis','bi-wifi'),('Cochera gratis','bi-car-front'),('Agua caliente','bi-thermometer-half');
@@ -126,7 +113,7 @@ INSERT INTO producto (id, categoria_id, nombre, descripcion, precio) VALUES
 
 
 INSERT INTO recompensa (nombre, descripcion, puntos_requeridos, noches_minimas, tipo, valor, producto_id, plan_pension_id, consume_puntos) VALUES
-('Pago fraccionado','Reserva pagando solo el 50 % ahora y el resto al llegar.',100,NULL,'pago_fraccionado',50,NULL,NULL,0),
+('Pago fraccionado','Paga una parte al reservar y el saldo al finalizar la estadía.',100,NULL,'pago_fraccionado',50,NULL,NULL,0),
 ('Desayuno de cortesía','Descuento fijo en tu reserva, equivalente a un desayuno, en cada estadía.',100,NULL,'producto',15.00,
     (SELECT id FROM producto WHERE nombre = 'Desayuno regional'),NULL,0),
 ('Pensión completa por un día','Descuento fijo en tu reserva, equivalente a un día de pensión completa, en cada estadía. Requiere una estadía de 2 noches o más.',150,2,'plan_pension',55.00,NULL,
