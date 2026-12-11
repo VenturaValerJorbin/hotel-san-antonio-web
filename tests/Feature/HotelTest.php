@@ -4,7 +4,7 @@ namespace Tests\Feature;
 use App\Models\{Usuario,Rol,Reserva,Huesped,Habitacion,TipoHabitacion,Pago,MensajeContacto};
 use App\Services\Reserva as ReservaService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Support\Facades\{DB,Hash,Http};
+use Illuminate\Support\Facades\{DB,Hash};
 use Tests\TestCase;
 
 class HotelTest extends TestCase
@@ -50,8 +50,7 @@ class HotelTest extends TestCase
         $this->get('/reservar')
             ->assertOk()
             ->assertSeeInOrder(['id="tipo_documento"', 'id="numero_documento"', 'id="nombre_completo"'], false)
-            ->assertDontSee('data-dni-demo', false)
-            ->assertDontSee('data-consulta-dni', false);
+            ->assertDontSee('data-dni-demo', false);
     }
 
     public function test_all_admin_pages_require_login_and_roles(): void
@@ -138,77 +137,6 @@ class HotelTest extends TestCase
         $this->assertNotNull($reserva->checkin_at);
         $this->assertNotNull($reserva->checkout_at);
         $this->assertEquals($salida->id, $reserva->pagos()->where('tipo', 'saldo')->sole()->usuario_id);
-    }
-
-    public function test_checkin_consults_only_the_booked_guest_dni_for_authorized_staff(): void
-    {
-        config(['services.factiliza.token' => 'token-ficticio']);
-        Http::preventStrayRequests();
-
-        $dni = '01234567';
-        $proveedor = 'https://api.factiliza.com/v1/dni/info/'.$dni;
-        Http::fake([$proveedor => Http::response([
-            'success' => true,
-            'data' => [
-                'numero' => $dni,
-                'nombre_completo' => 'EJEMPLO PRUEBA, CARLA',
-                'direccion' => 'DIRECCIÓN FICTICIA',
-            ],
-        ])]);
-
-        $this->post('/reservas', $this->datos(['numero_documento' => $dni]))->assertSessionHasNoErrors();
-        $reserva = Reserva::whereHas('huesped', fn ($query) => $query->where('numero_documento', $dni))->sole();
-        $ruta = route('admin.checkin.dni', $reserva);
-        $this->postJson($ruta)->assertUnauthorized();
-        Http::assertNothingSent();
-
-        $personal = $this->personal('recepcionista');
-        $permiso = $personal->rol->permisos()->where('nombre', 'reservas.checkin')->sole();
-        $personal->rol->permisos()->detach($permiso->id);
-        $this->actingAs($personal)->postJson($ruta)->assertForbidden();
-        Http::assertNothingSent();
-
-        $personal->rol->permisos()->attach($permiso->id);
-        $this->get('/admin/checkin?id='.$reserva->id)->assertOk()->assertSee('Consultar DNI');
-        $this->postJson($ruta, ['numero_documento' => '99999999'])
-            ->assertOk()
-            ->assertExactJson(['nombre_completo' => 'EJEMPLO PRUEBA, CARLA']);
-
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request->url() === $proveedor
-            && $request->method() === 'GET'
-            && $request->hasHeader('Authorization', 'Bearer token-ficticio'));
-        $this->assertSame('Ana Torres', $reserva->huesped->fresh()->nombre_completo);
-        $this->assertSame('confirmada', $reserva->fresh()->estado);
-    }
-
-    public function test_checkin_handles_unconfigured_service_and_document_lookup_failures(): void
-    {
-        config(['services.factiliza.token' => null]);
-        Http::preventStrayRequests();
-        $proveedor = 'https://api.factiliza.com/v1/dni/info/01234567';
-        Http::fake([$proveedor => Http::sequence()
-            ->pushStatus(404)
-            ->pushStatus(402)
-            ->push(['success' => true, 'data' => ['numero' => '99999999', 'nombre_completo' => 'DNI DISTINTO']])]);
-
-        $this->post('/reservas', $this->datos(['numero_documento' => '01234567']))->assertSessionHasNoErrors();
-        $reserva = Reserva::whereHas('huesped', fn ($query) => $query->where('numero_documento', '01234567'))->sole();
-        $this->actingAs($this->personal('recepcionista'));
-        $ruta = route('admin.checkin.dni', $reserva);
-
-        $this->postJson($ruta)->assertServiceUnavailable();
-        config(['services.factiliza.token' => 'token-ficticio']);
-
-        $reserva->update(['estado' => 'cancelada']);
-        $this->postJson($ruta)->assertUnprocessable();
-        $reserva->update(['estado' => 'confirmada']);
-        Http::assertNothingSent();
-
-        $this->postJson($ruta)->assertNotFound();
-        $this->postJson($ruta)->assertTooManyRequests();
-        $this->postJson($ruta)->assertServiceUnavailable();
-        Http::assertSentCount(3);
     }
 
     public function test_returning_guests_keep_email_when_a_new_reservation_leaves_it_blank(): void

@@ -20,44 +20,6 @@
         });
     });
 
-    const botonDni = document.querySelector("[data-consulta-dni]");
-    if (botonDni) {
-        const resultado = document.getElementById(botonDni.getAttribute("aria-describedby"));
-        const csrf = botonDni.form.elements._token.value;
-        const erroresDni = {
-            401: "Tu sesión terminó. Vuelve a iniciar sesión.",
-            403: "No tienes permiso para consultar el DNI.",
-            404: "No se encontró un resultado para este DNI.",
-            419: "Tu sesión terminó. Vuelve a cargar el panel.",
-            422: "El DNI registrado no se puede consultar para este check-in.",
-            429: "Se alcanzó un límite de consultas. Revisa el saldo de créditos o vuelve a intentar más tarde."
-        };
-        const errorGeneral = "No se pudo consultar el DNI. Puedes continuar con la revisión del documento.";
-
-        botonDni.classList.remove("d-none");
-        botonDni.addEventListener("click", async () => {
-            botonDni.disabled = true;
-            resultado.textContent = "Consultando…";
-            try {
-                const respuesta = await fetch(botonDni.dataset.consultaDni, {
-                    method: "POST",
-                    headers: { Accept: "application/json", "X-CSRF-TOKEN": csrf }
-                });
-                if (!respuesta.ok) {
-                    resultado.textContent = erroresDni[respuesta.status] ?? errorGeneral;
-                    return;
-                }
-
-                const datos = await respuesta.json();
-                resultado.textContent = "Nombre devuelto por Factiliza: " + datos.nombre_completo;
-            } catch {
-                resultado.textContent = errorGeneral;
-            } finally {
-                botonDni.disabled = false;
-            }
-        });
-    }
-
     // ---- Mensaje flash del panel (ej. "Bienvenido, ..." al iniciar sesion, avisos de
     // CRUD): se muestra como ventana emergente (toast) en la esquina, en vez de un
     // texto fijo en la pagina. Ver partes/panel_cabecera.blade.php ----

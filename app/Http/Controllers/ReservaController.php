@@ -1,8 +1,5 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\Reserva as ReservaModelo;
-use App\Services\ConsultaDni;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 class ReservaController extends Controller
 {
@@ -80,26 +77,7 @@ class ReservaController extends Controller
         $llegaAntesDeHoy = $r["fecha_ingreso"] > date("Y-m-d");
         $puedeIngresar = $r["estado"] === "confirmada" && !$llegaAntesDeHoy;
         $asignada = (int) ($antiguo["habitacion_id"] ?? $r["habitacion_id"]);
-        $puedeConsultarDni = $puedeIngresar && $r["fecha_salida"] >= date("Y-m-d") && $r["tipo_documento"] === 'DNI';
         return view('admin.checkin', get_defined_vars());
-    }
-
-    public function consultarDni(ReservaModelo $reserva, ConsultaDni $consulta): JsonResponse
-    {
-        $hoy = date('Y-m-d');
-        $huesped = $reserva->huesped;
-
-        abort_unless(
-            $reserva->estado === 'confirmada'
-                && $reserva->fecha_ingreso <= $hoy
-                && $reserva->fecha_salida >= $hoy
-                && $huesped?->tipo_documento === 'DNI'
-                && preg_match('/^[0-9]{8}$/D', $huesped->numero_documento ?? ''),
-            422,
-            'Solo se puede consultar el DNI registrado para un check-in vigente.'
-        );
-
-        return response()->json(['nombre_completo' => $consulta->consultar($huesped->numero_documento)]);
     }
 
     public function disponibilidad(Request $request, \App\Services\Reserva $reservaService)

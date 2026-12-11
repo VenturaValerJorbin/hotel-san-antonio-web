@@ -20,10 +20,6 @@ return [
         'webhook_secret' => env('MERCADO_PAGO_WEBHOOK_SECRET'),
     ],
 
-    'factiliza' => [
-        'token' => env('FACTILIZA_TOKEN'),
-    ],
-
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

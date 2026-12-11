@@ -32,7 +32,7 @@ class UsuariosPermisosTest extends TestCase
         $recepcion = $this->personal('recepcionista');
         $this->actingAs($recepcion);
         $this->get('/admin/usuarios')->assertForbidden();
-        $this->get('/admin/permisos')->assertForbidden();
+        $this->get('/admin/permisos')->assertForbidden()->assertSee('Acceso denegado');
         $this->post('/admin/usuarios', $this->datos())->assertForbidden();
         $this->put('/admin/usuarios/'.$recepcion->id, $this->datos())->assertForbidden();
         $this->put('/admin/permisos/'.$recepcion->rol_id, ['permisos'=>[]])->assertForbidden();
